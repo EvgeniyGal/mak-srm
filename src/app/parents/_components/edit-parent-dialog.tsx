@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { parentSchema, type ParentInput } from "@/lib/validators";
+import type { Parent } from "../types";
+// import { updateParentAction } from "../actions"; // Assuming you have a server action
+
+interface EditParentDialogProps {
+  parent: Parent;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDialogProps) {
+  const { toast } = useToast();
+
+  const form = useForm<ParentInput>({
+    resolver: zodResolver(parentSchema),
+    defaultValues: {
+      firstName: parent.firstName,
+      lastName: parent.lastName,
+      phone: parent.phone,
+      email: parent.email ?? "",
+      comment: parent.comment ?? "",
+      childrenIds: parent.childrenIds ?? [],
+    },
+  });
+
+   // Reset form when the parent data changes (e.g., opening dialog for a different parent)
+   useEffect(() => {
+    if (isOpen) {
+      form.reset({
+        firstName: parent.firstName,
+        lastName: parent.lastName,
+        phone: parent.phone,
+        email: parent.email ?? "",
+        comment: parent.comment ?? "",
+        childrenIds: parent.childrenIds ?? [],
+      });
+    }
+  }, [parent, isOpen, form]);
+
+
+  const { isSubmitting } = form.formState;
+
+  async function onSubmit(values: ParentInput) {
+     console.log("Submitting updated values:", values);
+     try {
+        // TODO: Replace console.log with actual server action call
+        // await updateParentAction(parent.id, values);
+
+        // Simulate API call delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+         console.log("Simulated update success");
+
+
+        onOpenChange(false); // Close dialog on success
+        toast({
+           title: "Parent Updated",
+           description: `${values.firstName} ${values.lastName} has been successfully updated.`,
+            variant: "default",
+        });
+        // TODO: Trigger data refresh / revalidation
+     } catch (error) {
+        console.error("Failed to update parent:", error);
+        toast({
+           title: "Error",
+           description: "Failed to update parent. Please try again.",
+           variant: "destructive",
+        });
+     }
+  }
+
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Edit Parent</DialogTitle>
+          <DialogDescription>
+            Update the details for {parent.firstName} {parent.lastName}. Click save when you're done.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+             <FormField
+              control={form.control}
+              name="firstName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>First Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="John" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="lastName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Last Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Doe" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone Number</FormLabel>
+                  <FormControl>
+                    <Input type="tel" placeholder="123-456-7890" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email (Optional)</FormLabel>
+                  <FormControl>
+                    <Input type="email" placeholder="john.doe@example.com" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="comment"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Comment (Optional)</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Any additional notes..." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {/* TODO: Add children selection later */}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                Cancel
+              </Button>
+               <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Changes...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
