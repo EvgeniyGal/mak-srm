@@ -13,7 +13,7 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { Home, Users, Baby } from 'lucide-react';
+import { Home, Users, Baby, Club } from 'lucide-react'; // Import Club icon
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Toaster } from "@/components/ui/toaster"; // Import Toaster
@@ -21,8 +21,8 @@ import { Toaster } from "@/components/ui/toaster"; // Import Toaster
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: 'MaksCRM', // Keep brand name
-  description: 'CRM для дитячого садка "МАК"', // Translated description
+  title: 'МАК клуб CRM', // Updated title
+  description: 'CRM для дитячого клубу "МАК"', // Updated description
 };
 
 export default function RootLayout({
@@ -40,9 +40,9 @@ export default function RootLayout({
       >
         <SidebarProvider>
           <Sidebar>
-            <SidebarHeader className="p-4">
-               {/* Placeholder for Logo or School Name */}
-               <h2 className="text-xl font-semibold text-primary">MaksCRM</h2>
+            <SidebarHeader className="p-4 flex items-center gap-2"> {/* Add flex and gap */}
+               <Club className="h-6 w-6 text-primary" /> {/* Add Club icon */}
+               <h2 className="text-xl font-semibold text-primary">МАК клуб</h2> {/* Renamed */}
             </SidebarHeader>
             <SidebarContent>
               <SidebarMenu>
