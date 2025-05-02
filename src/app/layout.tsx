@@ -31,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="uk" suppressHydrationWarning> {/* Set language to Ukrainian */}
+    <html lang="uk" suppressHydrationWarning>{/* Set language to Ukrainian */}
       <body
         className={cn(
           'min-h-screen bg-background font-sans antialiased',
