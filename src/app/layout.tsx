@@ -21,8 +21,8 @@ import { Toaster } from "@/components/ui/toaster"; // Import Toaster
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: 'MaksCRM',
-  description: 'CRM for MAK Early Development School',
+  title: 'MaksCRM', // Keep brand name
+  description: 'CRM для дитячого садка "МАК"', // Translated description
 };
 
 export default function RootLayout({
@@ -31,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="uk" suppressHydrationWarning> {/* Set language to Ukrainian */}
       <body
         className={cn(
           'min-h-screen bg-background font-sans antialiased',
@@ -48,25 +48,25 @@ export default function RootLayout({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <Link href="/" passHref>
-                    <SidebarMenuButton tooltip="Dashboard">
+                    <SidebarMenuButton tooltip="Інформаційна панель">
                       <Home />
-                      <span>Dashboard</span>
+                      <span>Інформаційна панель</span>
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <Link href="/parents" passHref>
-                    <SidebarMenuButton tooltip="Parents">
+                    <SidebarMenuButton tooltip="Батьки">
                       <Users />
-                      <span>Parents</span>
+                      <span>Батьки</span>
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                    <Link href="/children" passHref>
-                    <SidebarMenuButton tooltip="Children">
+                    <SidebarMenuButton tooltip="Діти">
                       <Baby />
-                      <span>Children</span>
+                      <span>Діти</span>
                     </SidebarMenuButton>
                    </Link>
                 </SidebarMenuItem>

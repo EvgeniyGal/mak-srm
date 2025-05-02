@@ -71,7 +71,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
          <div className="relative flex-1">
             <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Filter by name..."
+              placeholder="Фільтрувати за ім'ям..."
               value={(table.getColumn("firstName")?.getFilterValue() as string) ?? ""}
               onChange={(event) =>
                 table.getColumn("firstName")?.setFilterValue(event.target.value)
@@ -82,7 +82,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="ml-auto">
-              Columns <ChevronDown className="ml-2 h-4 w-4" />
+              Стовпці <ChevronDown className="ml-2 h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -90,6 +90,13 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
               .getAllColumns()
               .filter((column) => column.getCanHide())
               .map((column) => {
+                 // Translate column names for the dropdown
+                 let headerText = column.id;
+                 if (column.id === 'firstName') headerText = "Ім'я";
+                 if (column.id === 'dob') headerText = "Дата народження";
+                 if (column.id === 'parentCount') headerText = "Батьки";
+                 if (column.id === 'comment') headerText = "Коментар";
+
                 return (
                   <DropdownMenuCheckboxItem
                     key={column.id}
@@ -99,7 +106,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
                       column.toggleVisibility(!!value)
                     }
                   >
-                    {column.id}
+                    {headerText}
                   </DropdownMenuCheckboxItem>
                 );
               })}
@@ -149,7 +156,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  No results.
+                  Немає результатів.
                 </TableCell>
               </TableRow>
             )}
@@ -158,8 +165,8 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
         <div className="flex-1 text-sm text-muted-foreground">
-          {table.getFilteredSelectedRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} row(s) selected.
+          {table.getFilteredSelectedRowModel().rows.length} з{" "}
+          {table.getFilteredRowModel().rows.length} рядків вибрано.
         </div>
         <div className="space-x-2">
           <Button
@@ -168,7 +175,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Previous
+            Попередня
           </Button>
           <Button
             variant="outline"
@@ -176,7 +183,7 @@ export function ChildrenDataTable({ columns, data }: ChildrenDataTableProps) {
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Next
+            Наступна
           </Button>
         </div>
       </div>

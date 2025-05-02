@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
+import { uk } from 'date-fns/locale'; // Import Ukrainian locale
 
 import { Button } from "@/components/ui/button";
 import {
@@ -102,16 +103,16 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
 
         onOpenChange(false); // Close dialog on success
         toast({
-           title: "Child Updated",
-           description: `${values.firstName} has been successfully updated.`,
+           title: "Дитину оновлено",
+           description: `${values.firstName} успішно оновлено.`,
            variant: "default",
         });
         // TODO: Trigger data refresh / revalidation
      } catch (error) {
-        console.error("Failed to update child:", error);
+        console.error("Не вдалося оновити дитину:", error);
         toast({
-           title: "Error",
-           description: "Failed to update child. Please try again.",
+           title: "Помилка",
+           description: "Не вдалося оновити дитину. Будь ласка, спробуйте ще раз.",
            variant: "destructive",
         });
      }
@@ -122,9 +123,9 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Child</DialogTitle>
+          <DialogTitle>Редагувати дитину</DialogTitle>
           <DialogDescription>
-            Update the details for {child.firstName}. Click save when you're done.
+            Оновіть дані для {child.firstName}. Натисніть "Зберегти зміни", коли закінчите.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -134,9 +135,9 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>First Name</FormLabel>
+                  <FormLabel>Ім'я</FormLabel>
                   <FormControl>
-                    <Input placeholder="Billy" {...field} />
+                    <Input placeholder="Олесь" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -147,7 +148,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
               name="dob"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>Date of birth</FormLabel>
+                  <FormLabel>Дата народження</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
@@ -159,9 +160,9 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                           )}
                         >
                           {field.value ? (
-                             format(field.value instanceof Date ? field.value : new Date(field.value), "PPP") // Ensure format works with Date
+                             format(field.value instanceof Date ? field.value : new Date(field.value), "PPP", { locale: uk }) // Ensure format works with Date
                           ) : (
-                            <span>Pick a date</span>
+                            <span>Виберіть дату</span>
                           )}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
@@ -176,6 +177,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                           date > new Date() || date < new Date("1900-01-01")
                         }
                          initialFocus // Good for accessibility
+                         locale={uk} // Add Ukrainian locale to Calendar
                       />
                     </PopoverContent>
                   </Popover>
@@ -188,9 +190,9 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
               name="comment"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Comment (Optional)</FormLabel>
+                  <FormLabel>Коментар (необов'язково)</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Any notes about the child..." {...field} />
+                    <Textarea placeholder="Будь-які нотатки про дитину..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -199,15 +201,15 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
             {/* TODO: Add parent selection later */}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                Cancel
+                Скасувати
               </Button>
                <Button type="submit" disabled={isSubmitting}>
                  {isSubmitting ? (
                    <>
-                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Changes...
+                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
                    </>
                  ) : (
-                   "Save Changes"
+                   "Зберегти зміни"
                  )}
                </Button>
             </DialogFooter>

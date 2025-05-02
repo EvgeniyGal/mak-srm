@@ -46,7 +46,7 @@ export default async function ParentsPage() {
   return (
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Parents</h1>
+        <h1 className="text-3xl font-bold">Батьки</h1>
          <AddParentDialog />
       </div>
       <ParentsDataTable columns={columns} data={formattedParents} />

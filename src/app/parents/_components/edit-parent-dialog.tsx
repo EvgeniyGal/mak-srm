@@ -80,16 +80,16 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
 
         onOpenChange(false); // Close dialog on success
         toast({
-           title: "Parent Updated",
-           description: `${values.firstName} ${values.lastName} has been successfully updated.`,
+           title: "Батька оновлено",
+           description: `${values.firstName} ${values.lastName} успішно оновлено.`,
             variant: "default",
         });
         // TODO: Trigger data refresh / revalidation
      } catch (error) {
-        console.error("Failed to update parent:", error);
+        console.error("Не вдалося оновити батька:", error);
         toast({
-           title: "Error",
-           description: "Failed to update parent. Please try again.",
+           title: "Помилка",
+           description: "Не вдалося оновити батька. Будь ласка, спробуйте ще раз.",
            variant: "destructive",
         });
      }
@@ -100,9 +100,9 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Parent</DialogTitle>
+          <DialogTitle>Редагувати батька</DialogTitle>
           <DialogDescription>
-            Update the details for {parent.firstName} {parent.lastName}. Click save when you're done.
+            Оновіть дані для {parent.firstName} {parent.lastName}. Натисніть "Зберегти зміни", коли закінчите.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -112,9 +112,9 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>First Name</FormLabel>
+                  <FormLabel>Ім'я</FormLabel>
                   <FormControl>
-                    <Input placeholder="John" {...field} />
+                    <Input placeholder="Іван" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -125,9 +125,9 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
               name="lastName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Last Name</FormLabel>
+                  <FormLabel>Прізвище</FormLabel>
                   <FormControl>
-                    <Input placeholder="Doe" {...field} />
+                    <Input placeholder="Петров" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -138,7 +138,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Phone Number</FormLabel>
+                  <FormLabel>Номер телефону</FormLabel>
                   <FormControl>
                     <Input type="tel" placeholder="123-456-7890" {...field} />
                   </FormControl>
@@ -151,9 +151,9 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email (Optional)</FormLabel>
+                  <FormLabel>Електронна пошта (необов'язково)</FormLabel>
                   <FormControl>
-                    <Input type="email" placeholder="john.doe@example.com" {...field} />
+                    <Input type="email" placeholder="ivan.petrov@example.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -164,9 +164,9 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
               name="comment"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Comment (Optional)</FormLabel>
+                  <FormLabel>Коментар (необов'язково)</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Any additional notes..." {...field} />
+                    <Textarea placeholder="Будь-які додаткові нотатки..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -175,15 +175,15 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
             {/* TODO: Add children selection later */}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                Cancel
+                Скасувати
               </Button>
                <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Changes...
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
                   </>
                 ) : (
-                  "Save Changes"
+                  "Зберегти зміни"
                 )}
               </Button>
             </DialogFooter>

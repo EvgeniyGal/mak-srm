@@ -47,16 +47,16 @@ export function DeleteParentDialog({
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Parent Deleted",
-        description: `${parentName} has been successfully deleted.`,
+        title: "Батька видалено",
+        description: `${parentName} успішно видалено.`,
          variant: "default",
       });
       // TODO: Trigger data refresh / revalidation
     } catch (error) {
-      console.error("Failed to delete parent:", error);
+      console.error("Не вдалося видалити батька:", error);
       toast({
-        title: "Error",
-        description: "Failed to delete parent. Please try again.",
+        title: "Помилка",
+        description: "Не вдалося видалити батька. Будь ласка, спробуйте ще раз.",
         variant: "destructive",
       });
     } finally {
@@ -68,15 +68,15 @@ export function DeleteParentDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the parent record for{" "}
-            <strong>{parentName}</strong> and remove their data from our servers.
-             Associated children records will need to be handled separately. {/* Clarification */}
+            Цю дію неможливо скасувати. Це назавжди видалить запис батька{" "}
+            <strong>{parentName}</strong> та видалить їхні дані з наших серверів.
+             Пов'язані записи дітей потрібно буде обробити окремо. {/* Clarification */}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting}
@@ -84,11 +84,11 @@ export function DeleteParentDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete parent
+                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити батька
               </>
             )}
           </AlertDialogAction>

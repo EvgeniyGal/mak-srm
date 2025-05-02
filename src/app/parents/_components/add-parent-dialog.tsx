@@ -60,16 +60,16 @@ export function AddParentDialog() {
         form.reset();
         setIsOpen(false);
         toast({
-           title: "Parent Added",
-           description: `${values.firstName} ${values.lastName} has been successfully added.`,
+           title: "Батька додано",
+           description: `${values.firstName} ${values.lastName} успішно додано.`,
            variant: "default", // Use default variant which is not destructive
         });
         // TODO: Trigger data refresh / revalidation
      } catch (error) {
-        console.error("Failed to add parent:", error);
+        console.error("Не вдалося додати батька:", error);
         toast({
-           title: "Error",
-           description: "Failed to add parent. Please try again.",
+           title: "Помилка",
+           description: "Не вдалося додати батька. Будь ласка, спробуйте ще раз.",
            variant: "destructive",
         });
      }
@@ -80,14 +80,14 @@ export function AddParentDialog() {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add Parent
+          <PlusCircle className="mr-2 h-4 w-4" /> Додати батька
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add New Parent</DialogTitle>
+          <DialogTitle>Додати нового батька</DialogTitle>
           <DialogDescription>
-            Fill in the details for the new parent. Click save when you're done.
+            Заповніть дані нового батька. Натисніть "Зберегти", коли закінчите.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -97,9 +97,9 @@ export function AddParentDialog() {
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>First Name</FormLabel>
+                  <FormLabel>Ім'я</FormLabel>
                   <FormControl>
-                    <Input placeholder="John" {...field} />
+                    <Input placeholder="Іван" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -110,9 +110,9 @@ export function AddParentDialog() {
               name="lastName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Last Name</FormLabel>
+                  <FormLabel>Прізвище</FormLabel>
                   <FormControl>
-                    <Input placeholder="Doe" {...field} />
+                    <Input placeholder="Петров" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -123,7 +123,7 @@ export function AddParentDialog() {
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Phone Number</FormLabel>
+                  <FormLabel>Номер телефону</FormLabel>
                   <FormControl>
                     <Input type="tel" placeholder="123-456-7890" {...field} />
                   </FormControl>
@@ -136,9 +136,9 @@ export function AddParentDialog() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email (Optional)</FormLabel>
+                  <FormLabel>Електронна пошта (необов'язково)</FormLabel>
                   <FormControl>
-                    <Input type="email" placeholder="john.doe@example.com" {...field} />
+                    <Input type="email" placeholder="ivan.petrov@example.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -149,9 +149,9 @@ export function AddParentDialog() {
               name="comment"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Comment (Optional)</FormLabel>
+                  <FormLabel>Коментар (необов'язково)</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Any additional notes..." {...field} />
+                    <Textarea placeholder="Будь-які додаткові нотатки..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -160,15 +160,15 @@ export function AddParentDialog() {
             {/* TODO: Add children selection later */}
              <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                Cancel
+                Скасувати
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
                   </>
                 ) : (
-                  "Save Parent"
+                  "Зберегти батька"
                 )}
               </Button>
             </DialogFooter>

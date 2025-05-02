@@ -29,14 +29,14 @@ export const columns: ColumnDef<Parent>[] = [
           (table.getIsSomePageRowsSelected() && "indeterminate")
         }
         onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
+        aria-label="Вибрати все"
       />
     ),
     cell: ({ row }) => (
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label="Вибрати рядок"
       />
     ),
     enableSorting: false,
@@ -50,7 +50,7 @@ export const columns: ColumnDef<Parent>[] = [
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          First Name
+          Ім'я
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       );
@@ -65,7 +65,7 @@ export const columns: ColumnDef<Parent>[] = [
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Last Name
+          Прізвище
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       );
@@ -74,7 +74,7 @@ export const columns: ColumnDef<Parent>[] = [
   },
   {
     accessorKey: "phone",
-    header: "Phone Number",
+    header: "Номер телефону",
   },
   {
     accessorKey: "email",
@@ -93,12 +93,12 @@ export const columns: ColumnDef<Parent>[] = [
   },
    {
     accessorKey: "childrenCount", // Assuming you have a way to count children
-    header: "Children",
+    header: "Діти",
      cell: ({ row }) => <div className="text-center">{row.original.childrenCount ?? 0}</div>,
   },
   {
     accessorKey: "comment",
-    header: "Comment",
+    header: "Коментар",
     cell: ({ row }) => (
         <div className="truncate max-w-xs">{row.getValue("comment")}</div>
     ),
@@ -115,26 +115,26 @@ export const columns: ColumnDef<Parent>[] = [
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">Відкрити меню</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuLabel>Дії</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => navigator.clipboard.writeText(parent.id)}>
-                Copy parent ID
+                Копіювати ID батька
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
-                Edit Parent
+                Редагувати
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setIsDeleteDialogOpen(true)}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Delete Parent
+                Видалити
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

@@ -9,42 +9,42 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-bold">Dashboard</h1>
+      <h1 className="text-3xl font-bold">Інформаційна панель</h1>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Parents</CardTitle>
+            <CardTitle className="text-sm font-medium">Всього батьків</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{parentCount}</div>
             <p className="text-xs text-muted-foreground">
-              Registered parents in the system
+              Зареєстровані батьки в системі
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Children</CardTitle>
+            <CardTitle className="text-sm font-medium">Всього дітей</CardTitle>
             <Baby className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{childCount}</div>
             <p className="text-xs text-muted-foreground">
-              Children enrolled in programs
+              Діти, зараховані до програм
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming Activities</CardTitle>
+            <CardTitle className="text-sm font-medium">Майбутні заходи</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">+{upcomingActivities}</div>
              <p className="text-xs text-muted-foreground">
-              Activities scheduled this week
+              Заходи, заплановані на цей тиждень
             </p>
           </CardContent>
         </Card>
@@ -53,15 +53,15 @@ export default function DashboardPage() {
       {/* Placeholder for future charts or recent activity feed */}
       <Card>
          <CardHeader>
-            <CardTitle>Recent Activity (Placeholder)</CardTitle>
+            <CardTitle>Остання активність (Заповнювач)</CardTitle>
          </CardHeader>
          <CardContent>
-            <p className="text-muted-foreground">Future charts or a feed of recent additions/updates will appear here.</p>
+            <p className="text-muted-foreground">Майбутні діаграми або стрічка останніх додавань/оновлень з’являться тут.</p>
             {/* Example placeholder items */}
              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                <li>- Added new parent: John Doe</li>
-                <li>- Updated child record: Mia Smith</li>
-                <li>- Scheduled new event: Summer Picnic</li>
+                <li>- Додано нового батька: Іван Петров</li>
+                <li>- Оновлено запис дитини: Марія Сидоренко</li>
+                <li>- Заплановано нову подію: Літній пікнік</li>
              </ul>
          </CardContent>
       </Card>

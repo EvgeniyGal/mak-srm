@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusCircle, Loader2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
+import { uk } from 'date-fns/locale'; // Import Ukrainian locale
 
 import { Button } from "@/components/ui/button";
 import {
@@ -73,16 +74,16 @@ export function AddChildDialog() {
         form.reset();
         setIsOpen(false);
         toast({
-           title: "Child Added",
-           description: `${values.firstName} has been successfully added.`,
+           title: "Дитину додано",
+           description: `${values.firstName} успішно додано.`,
            variant: "default",
         });
         // TODO: Trigger data refresh / revalidation
      } catch (error) {
-        console.error("Failed to add child:", error);
+        console.error("Не вдалося додати дитину:", error);
         toast({
-           title: "Error",
-           description: "Failed to add child. Please try again.",
+           title: "Помилка",
+           description: "Не вдалося додати дитину. Будь ласка, спробуйте ще раз.",
            variant: "destructive",
         });
      }
@@ -93,14 +94,14 @@ export function AddChildDialog() {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add Child
+          <PlusCircle className="mr-2 h-4 w-4" /> Додати дитину
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add New Child</DialogTitle>
+          <DialogTitle>Додати нову дитину</DialogTitle>
           <DialogDescription>
-            Fill in the details for the new child. Click save when you're done.
+            Заповніть дані нової дитини. Натисніть "Зберегти", коли закінчите.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -110,9 +111,9 @@ export function AddChildDialog() {
               name="firstName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>First Name</FormLabel>
+                  <FormLabel>Ім'я</FormLabel>
                   <FormControl>
-                    <Input placeholder="Billy" {...field} />
+                    <Input placeholder="Олесь" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -123,7 +124,7 @@ export function AddChildDialog() {
               name="dob"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>Date of birth</FormLabel>
+                  <FormLabel>Дата народження</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
@@ -135,9 +136,9 @@ export function AddChildDialog() {
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "PPP")
+                            format(field.value, "PPP", { locale: uk })
                           ) : (
-                            <span>Pick a date</span>
+                            <span>Виберіть дату</span>
                           )}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
@@ -152,6 +153,7 @@ export function AddChildDialog() {
                           date > new Date() || date < new Date("1900-01-01")
                         }
                         initialFocus
+                        locale={uk} // Add Ukrainian locale to Calendar
                       />
                     </PopoverContent>
                   </Popover>
@@ -164,9 +166,9 @@ export function AddChildDialog() {
               name="comment"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Comment (Optional)</FormLabel>
+                  <FormLabel>Коментар (необов'язково)</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Any notes about the child..." {...field} />
+                    <Textarea placeholder="Будь-які нотатки про дитину..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -175,15 +177,15 @@ export function AddChildDialog() {
             {/* TODO: Add parent selection later */}
              <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                Cancel
+                Скасувати
               </Button>
                <Button type="submit" disabled={isSubmitting}>
                  {isSubmitting ? (
                    <>
-                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
                    </>
                  ) : (
-                   "Save Child"
+                   "Зберегти дитину"
                  )}
                </Button>
             </DialogFooter>

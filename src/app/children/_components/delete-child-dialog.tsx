@@ -46,16 +46,16 @@ export function DeleteChildDialog({
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Child Deleted",
-        description: `${childName} has been successfully deleted.`,
+        title: "Дитину видалено",
+        description: `${childName} успішно видалено.`,
         variant: "default",
       });
       // TODO: Trigger data refresh / revalidation
     } catch (error) {
-      console.error("Failed to delete child:", error);
+      console.error("Не вдалося видалити дитину:", error);
       toast({
-        title: "Error",
-        description: "Failed to delete child. Please try again.",
+        title: "Помилка",
+        description: "Не вдалося видалити дитину. Будь ласка, спробуйте ще раз.",
         variant: "destructive",
       });
     } finally {
@@ -67,14 +67,14 @@ export function DeleteChildDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the child record for{" "}
-            <strong>{childName}</strong> and remove their data from our servers.
+            Цю дію неможливо скасувати. Це назавжди видалить запис дитини{" "}
+            <strong>{childName}</strong> та видалить їхні дані з наших серверів.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
            <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting}
@@ -82,11 +82,11 @@ export function DeleteChildDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
               </>
             ) : (
                <>
-                 <Trash2 className="mr-2 h-4 w-4" /> Yes, delete child
+                 <Trash2 className="mr-2 h-4 w-4" /> Так, видалити дитину
                </>
             )}
           </AlertDialogAction>
