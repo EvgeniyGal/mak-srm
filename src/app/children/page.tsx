@@ -6,8 +6,16 @@ import { AddChildDialog } from './_components/add-child-dialog';
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
 import type { Child } from './types';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertTriangle } from "lucide-react";
 
-async function getChildren(): Promise<Child[]> {
+
+async function getChildren(): Promise<Child[] | null> {
+   // Check if db is initialized
+   if (!db) {
+     console.error("Firestore database instance is not available.");
+     return null; // Indicate error or inability to fetch data
+   }
   try {
     const childrenCol = collection(db, 'children');
     const q = query(childrenCol, orderBy('firstName', 'asc')); // Order by first name
@@ -17,11 +25,14 @@ async function getChildren(): Promise<Child[]> {
         // Convert Firestore Timestamp to JavaScript Date object
         const dobDate = data.dob instanceof Timestamp ? data.dob.toDate() : new Date(data.dob);
 
+        // Check if dobDate is valid, provide a fallback if not
+        const validDob = dobDate instanceof Date && !isNaN(dobDate.getTime()) ? dobDate : new Date(0); // Use epoch if invalid
+
         return {
             id: doc.id,
             firstName: data.firstName || '',
-            dob: dobDate, // Store as Date object
-            rawDob: dobDate, // Store raw Date object for editing
+            dob: validDob, // Store as valid Date object
+            rawDob: validDob, // Store raw Date object for editing
             comment: data.comment || null,
             // TODO: Fetch or count parents associated with the child
             parentCount: data.parentCount ?? 0, // Placeholder, adjust based on your data model
@@ -31,20 +42,46 @@ async function getChildren(): Promise<Child[]> {
     return childrenList;
   } catch (error) {
     console.error("Error fetching children:", error);
-    return []; // Return empty array on error
+    return null; // Return null on error
   }
 }
 
 export default async function ChildrenPage() {
   const children = await getChildren();
 
+  // Handle the case where data fetching failed
+  if (children === null) {
+    return (
+       <div className="container mx-auto py-10">
+         <div className="flex justify-between items-center mb-6">
+           <h1 className="text-3xl font-bold">Діти</h1>
+            {/* Optionally disable Add button if DB connection failed */}
+           <AddChildDialog />
+         </div>
+         <Alert variant="destructive">
+           <AlertTriangle className="h-4 w-4" />
+           <AlertTitle>Помилка завантаження даних</AlertTitle>
+           <AlertDescription>
+             Не вдалося завантажити список дітей. Перевірте ваше з'єднання з Інтернетом та конфігурацію Firebase або спробуйте пізніше.
+           </AlertDescription>
+         </Alert>
+       </div>
+     );
+   }
+
+
    // Format data for the table, especially the date
+   // Ensure date formatting happens only if children array is not null
    const formattedChildren = children.map(child => ({
-    ...child,
-    // Format the Date object into a string for display
-    dob: format(child.dob, 'PPP', { locale: uk }),
-    // rawDob is already a Date object from getChildren
-  }));
+     ...child,
+     // Format the Date object into a string for display
+     // Add a check for valid date before formatting
+     dob: child.dob instanceof Date && !isNaN(child.dob.getTime())
+        ? format(child.dob, 'PPP', { locale: uk })
+        : 'Невідома дата', // Fallback for invalid dates
+     // rawDob is already a Date object from getChildren
+   }));
+
 
   return (
     <div className="container mx-auto py-10">

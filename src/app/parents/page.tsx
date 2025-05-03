@@ -4,9 +4,17 @@ import { ParentsDataTable } from './_components/parents-data-table';
 import { columns } from './_components/columns';
 import { AddParentDialog } from './_components/add-parent-dialog';
 import type { Parent } from './types';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertTriangle } from "lucide-react";
+
 
 // Fetch data on the server
-async function getParents(): Promise<Parent[]> {
+async function getParents(): Promise<Parent[] | null> {
+   // Check if db is initialized
+  if (!db) {
+    console.error("Firestore database instance is not available.");
+    return null; // Indicate error or inability to fetch data
+  }
   try {
     const parentsCol = collection(db, 'parents');
     const q = query(parentsCol, orderBy('lastName', 'asc'), orderBy('firstName', 'asc')); // Order by last name, then first name
@@ -31,13 +39,34 @@ async function getParents(): Promise<Parent[]> {
     return parentsList;
   } catch (error) {
     console.error("Error fetching parents:", error);
-    return []; // Return empty array on error
+    // Consider how to inform the user about the error
+    return null; // Indicate error
   }
 }
 
 
 export default async function ParentsPage() {
   const parents = await getParents();
+
+  // Handle the case where data fetching failed
+  if (parents === null) {
+    return (
+      <div className="container mx-auto py-10">
+         <div className="flex justify-between items-center mb-6">
+           <h1 className="text-3xl font-bold">Батьки</h1>
+           {/* Optionally disable Add button if DB connection failed */}
+           <AddParentDialog />
+         </div>
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Помилка завантаження даних</AlertTitle>
+          <AlertDescription>
+            Не вдалося завантажити список батьків. Перевірте ваше з'єднання з Інтернетом та конфігурацію Firebase або спробуйте пізніше.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
 
   // No need to format further if getParents returns the correct type
   // const formattedParents = parents.map(p => ({ ...p }));

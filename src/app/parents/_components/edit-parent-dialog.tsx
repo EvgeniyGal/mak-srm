@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { doc, updateDoc } from "firebase/firestore"; // Import Firestore functions
+import { doc, updateDoc, Timestamp } from "firebase/firestore"; // Import Firestore functions
 import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ interface EditParentDialogProps {
 
 export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDialogProps) {
   const { toast } = useToast();
+  const isDbAvailable = !!db; // Check if db is initialized
 
   const form = useForm<ParentInput>({
     resolver: zodResolver(parentSchema),
@@ -72,13 +73,24 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
 
   async function onSubmit(values: ParentInput) {
      console.log("Submitting updated values:", values);
+
+      if (!db) {
+        console.error("Firestore DB instance is not available.");
+        toast({
+            title: "Помилка",
+            description: "Не вдалося підключитися до бази даних. Зміни не збережено.",
+            variant: "destructive",
+        });
+        return;
+     }
+
      // TODO: Implement Server Action for updating parent
      // For now, client-side update for demonstration (not recommended for production)
      try {
         const parentRef = doc(db, "parents", parent.id);
         await updateDoc(parentRef, {
             ...values,
-             updatedAt: new Date(), // Add an update timestamp if needed
+             updatedAt: Timestamp.now(), // Use Firestore Timestamp
         });
          console.log("Parent updated successfully");
 
@@ -106,94 +118,103 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Редагувати батька</DialogTitle>
-          <DialogDescription>
-            Оновіть дані для {parent.firstName} {parent.lastName}. Натисніть "Зберегти зміни", коли закінчите.
+           <DialogDescription>
+            {isDbAvailable
+                ? `Оновіть дані для ${parent.firstName} ${parent.lastName}. Натисніть "Зберегти зміни", коли закінчите.`
+                : 'База даних недоступна. Неможливо редагувати батька.'
+            }
           </DialogDescription>
         </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
-             <FormField
-              control={form.control}
-              name="firstName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Ім'я</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Іван" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="lastName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Прізвище</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Петров" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="phone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Номер телефону</FormLabel>
-                  <FormControl>
-                    <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Електронна пошта (необов'язково)</FormLabel>
-                  <FormControl>
-                    <Input type="email" placeholder="ivan.petrov@example.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="comment"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Коментар (необов'язково)</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Будь-які додаткові нотатки..." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {/* TODO: Add children selection later */}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                Скасувати
-              </Button>
-               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
-                  </>
-                ) : (
-                  "Зберегти зміни"
+         {isDbAvailable ? (
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+                <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Ім'я</FormLabel>
+                    <FormControl>
+                        <Input placeholder="Іван" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
                 )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+                />
+                <FormField
+                control={form.control}
+                name="lastName"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Прізвище</FormLabel>
+                    <FormControl>
+                        <Input placeholder="Петров" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Номер телефону</FormLabel>
+                    <FormControl>
+                        <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Електронна пошта (необов'язково)</FormLabel>
+                    <FormControl>
+                        <Input type="email" placeholder="ivan.petrov@example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="comment"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Коментар (необов'язково)</FormLabel>
+                    <FormControl>
+                        <Textarea placeholder="Будь-які додаткові нотатки..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                {/* TODO: Add children selection later */}
+                <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                    Скасувати
+                </Button>
+                <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
+                    {isSubmitting ? (
+                    <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
+                    </>
+                    ) : (
+                    "Зберегти зміни"
+                    )}
+                </Button>
+                </DialogFooter>
+            </form>
+            </Form>
+        ) : (
+             <div className="py-4 text-center text-muted-foreground">
+                 Неможливо редагувати батька через проблеми з підключенням до бази даних.
+             </div>
+        )}
       </DialogContent>
     </Dialog>
   );

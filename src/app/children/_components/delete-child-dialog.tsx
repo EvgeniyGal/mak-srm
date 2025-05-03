@@ -34,10 +34,23 @@ export function DeleteChildDialog({
 }: DeleteChildDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
+  const isDbAvailable = !!db; // Check if db is initialized
 
   async function handleDelete() {
     setIsDeleting(true);
     console.log("Attempting to delete child:", childId);
+
+     if (!db) {
+        console.error("Firestore DB instance is not available.");
+        toast({
+            title: "Помилка",
+            description: "Не вдалося підключитися до бази даних. Видалення неможливе.",
+            variant: "destructive",
+        });
+         setIsDeleting(false);
+        return;
+     }
+
     // TODO: Implement Server Action for deleting child
     // For now, client-side delete for demonstration (not recommended for production)
     try {
@@ -70,16 +83,22 @@ export function DeleteChildDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Цю дію неможливо скасувати. Це назавжди видалить запис дитини{" "}
-            <strong>{childName}</strong> та видалить їхні дані з наших серверів.
-          </AlertDialogDescription>
+           <AlertDialogDescription>
+             {isDbAvailable ? (
+               <>
+                 Цю дію неможливо скасувати. Це назавжди видалить запис дитини{" "}
+                 <strong>{childName}</strong> та видалить їхні дані з наших серверів.
+               </>
+             ) : (
+               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+             )}
+           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
            <AlertDialogAction
             onClick={handleDelete}
-            disabled={isDeleting}
+            disabled={isDeleting || !isDbAvailable} // Disable if deleting or DB not available
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90" // Destructive styling
           >
             {isDeleting ? (

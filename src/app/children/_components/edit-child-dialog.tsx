@@ -60,6 +60,7 @@ const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefi
 export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialogProps) {
   const { toast } = useToast();
   const initialDobDate = ensureDate(child.rawDob || child.dob); // Use rawDob first
+  const isDbAvailable = !!db; // Check if db is initialized
 
   const form = useForm<ChildInput>({
     resolver: zodResolver(childSchema),
@@ -99,6 +100,17 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
 
   async function onSubmit(values: ChildInput) {
      console.log("Submitting updated values:", values);
+
+     if (!db) {
+        console.error("Firestore DB instance is not available.");
+        toast({
+            title: "Помилка",
+            description: "Не вдалося підключитися до бази даних. Зміни не збережено.",
+            variant: "destructive",
+        });
+        return;
+     }
+
      // Convert JavaScript Date back to Firestore Timestamp before saving
       const submitData = {
         ...values,
@@ -138,97 +150,105 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Редагувати дитину</DialogTitle>
-          <DialogDescription>
-            Оновіть дані для {child.firstName}. Натисніть "Зберегти зміни", коли закінчите.
-          </DialogDescription>
+           <DialogDescription>
+             {isDbAvailable
+               ? `Оновіть дані для ${child.firstName}. Натисніть "Зберегти зміни", коли закінчите.`
+               : 'База даних недоступна. Неможливо редагувати дитину.'}
+           </DialogDescription>
         </DialogHeader>
-        <Form {...form}>
-           <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
-             <FormField
-              control={form.control}
-              name="firstName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Ім'я</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Олесь" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="dob"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Дата народження</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                             format(field.value, "PPP", { locale: uk }) // Format the Date object
-                          ) : (
-                            <span>Виберіть дату</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value} // Pass the Date object
-                        onSelect={field.onChange} // Receives a Date object
-                        disabled={(date) =>
-                          date > new Date() || date < new Date("1900-01-01")
-                        }
-                         initialFocus
-                         locale={uk}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="comment"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Коментар (необов'язково)</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Будь-які нотатки про дитину..." {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {/* TODO: Add parent selection later */}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                Скасувати
-              </Button>
-               <Button type="submit" disabled={isSubmitting}>
-                 {isSubmitting ? (
-                   <>
-                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
-                   </>
-                 ) : (
-                   "Зберегти зміни"
-                 )}
-               </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+         {isDbAvailable ? (
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+                <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Ім'я</FormLabel>
+                    <FormControl>
+                        <Input placeholder="Олесь" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="dob"
+                render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                    <FormLabel>Дата народження</FormLabel>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                        <FormControl>
+                            <Button
+                            variant={"outline"}
+                            className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                            )}
+                            >
+                            {field.value ? (
+                                format(field.value, "PPP", { locale: uk }) // Format the Date object
+                            ) : (
+                                <span>Виберіть дату</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                        </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                            mode="single"
+                            selected={field.value} // Pass the Date object
+                            onSelect={field.onChange} // Receives a Date object
+                            disabled={(date) =>
+                            date > new Date() || date < new Date("1900-01-01")
+                            }
+                            initialFocus
+                            locale={uk}
+                        />
+                        </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="comment"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Коментар (необов'язково)</FormLabel>
+                    <FormControl>
+                        <Textarea placeholder="Будь-які нотатки про дитину..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                {/* TODO: Add parent selection later */}
+                <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                    Скасувати
+                </Button>
+                <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
+                    {isSubmitting ? (
+                    <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
+                    </>
+                    ) : (
+                    "Зберегти зміни"
+                    )}
+                </Button>
+                </DialogFooter>
+            </form>
+            </Form>
+        ) : (
+             <div className="py-4 text-center text-muted-foreground">
+                 Неможливо редагувати дитину через проблеми з підключенням до бази даних.
+             </div>
+        )}
       </DialogContent>
     </Dialog>
   );
