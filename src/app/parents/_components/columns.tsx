@@ -75,6 +75,8 @@ export const columns: ColumnDef<Parent>[] = [
   {
     accessorKey: "phone",
     header: "Номер телефону",
+     cell: ({ row }) => <div className="">{row.getValue("phone")}</div>, // Removed lowercase and pl-4
+     enableSorting: false, // Usually phone numbers are not sorted
   },
   {
     accessorKey: "email",
@@ -92,9 +94,10 @@ export const columns: ColumnDef<Parent>[] = [
      cell: ({ row }) => <div className="lowercase pl-4">{row.getValue("email")}</div>,
   },
    {
-    accessorKey: "childrenCount", // Assuming you have a way to count children
+    accessorKey: "childrenCount",
     header: "Діти",
      cell: ({ row }) => <div className="text-center">{row.original.childrenCount ?? 0}</div>,
+     enableSorting: false, // Disable sorting for calculated field
   },
   {
     accessorKey: "comment",
@@ -102,6 +105,7 @@ export const columns: ColumnDef<Parent>[] = [
     cell: ({ row }) => (
         <div className="truncate max-w-xs">{row.getValue("comment")}</div>
     ),
+     enableSorting: false,
   },
   {
     id: "actions",

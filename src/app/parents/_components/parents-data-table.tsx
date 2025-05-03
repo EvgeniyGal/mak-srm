@@ -12,6 +12,8 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  FilterFn, // Import FilterFn
+  SortingFn, // Import SortingFn
 } from "@tanstack/react-table";
 import { ChevronDown, Filter } from "lucide-react";
 
@@ -39,21 +41,37 @@ interface ParentsDataTableProps {
   data: Parent[];
 }
 
+// Define a custom global filter function
+const globalFilterFn: FilterFn<Parent> = (row, columnId, filterValue) => {
+  const value = filterValue.toLowerCase();
+  const firstName = row.original.firstName?.toLowerCase() || '';
+  const lastName = row.original.lastName?.toLowerCase() || '';
+  const email = row.original.email?.toLowerCase() || '';
+  const phone = row.original.phone?.toLowerCase() || ''; // Add phone filtering
+
+  // Check if filter value exists in any of the relevant fields
+  return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value);
+};
+
+
 export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
+  const [globalFilter, setGlobalFilter] = React.useState(''); // State for global filter
 
   const table = useReactTable({
     data,
     columns,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onColumnFiltersChange: setColumnFilters, // Keep this if you have column-specific filters too
+    onGlobalFilterChange: setGlobalFilter, // Set the global filter state updater
+    globalFilterFn: globalFilterFn, // Use the custom global filter function
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
+    getFilteredRowModel: getFilteredRowModel(), // Ensure this uses the global filter
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     state: {
@@ -61,6 +79,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
       columnFilters,
       columnVisibility,
       rowSelection,
+      globalFilter, // Pass global filter state to the table
     },
   });
 
@@ -70,13 +89,9 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
          <div className="relative flex-1">
              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтрувати за ім'ям або email..."
-              value={(table.getColumn("lastName")?.getFilterValue() as string) ?? (table.getColumn("email")?.getFilterValue() as string) ?? ""}
-              onChange={(event) => {
-                 table.getColumn("lastName")?.setFilterValue(event.target.value)
-                 table.getColumn("email")?.setFilterValue(event.target.value) // Allow filtering by email too
-                 }
-              }
+              placeholder="Фільтрувати за ім'ям, прізвищем, email, телефоном..." // Updated placeholder
+              value={globalFilter ?? ""} // Bind input to global filter state
+              onChange={(event) => setGlobalFilter(event.target.value)} // Update global filter state
               className="pl-10 max-w-sm" // Add padding for the icon
             />
          </div>
@@ -91,6 +106,15 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
               .getAllColumns()
               .filter((column) => column.getCanHide())
               .map((column) => {
+                // Translate column names for the dropdown
+                 let headerText = column.id;
+                 if (column.id === 'firstName') headerText = "Ім'я";
+                 if (column.id === 'lastName') headerText = "Прізвище";
+                 if (column.id === 'phone') headerText = "Телефон";
+                 if (column.id === 'email') headerText = "Email";
+                 if (column.id === 'childrenCount') headerText = "Діти";
+                 if (column.id === 'comment') headerText = "Коментар";
+
                 return (
                   <DropdownMenuCheckboxItem
                     key={column.id}
@@ -100,13 +124,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
                       column.toggleVisibility(!!value)
                     }
                   >
-                    {column.id === 'firstName' ? 'Ім\'я' :
-                     column.id === 'lastName' ? 'Прізвище' :
-                     column.id === 'phone' ? 'Телефон' :
-                     column.id === 'email' ? 'Email' :
-                     column.id === 'childrenCount' ? 'Діти' :
-                     column.id === 'comment' ? 'Коментар' :
-                     column.id}
+                     {headerText}
                   </DropdownMenuCheckboxItem>
                 );
               })}

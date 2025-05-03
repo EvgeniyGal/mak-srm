@@ -6,6 +6,7 @@ import {
   Firestore,
   QuerySnapshot,
   DocumentData,
+  Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { ParentsDataTable } from './_components/parents-data-table';
@@ -15,66 +16,109 @@ import type { Parent } from './types'; // Correctly import Parent
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
-import { GetServerSideProps } from 'next';
+import { Metadata } from 'next';
 
-interface ParentsPageProps {
-  parents: Parent[] | null;
-  dbConnectionFailed: boolean;
-  error: string | null;
-}
-export const getServerSideProps: GetServerSideProps<ParentsPageProps> = async () => {
-  let parents: Parent[] | null = null;
-  let dbConnectionFailed = false;
-  let error: string | null = null;
-  if (db) {
-    try {
-      const parentsCol = collection(db, 'parents');
-      const q = query(parentsCol, orderBy('name', 'asc'));
-      const parentSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
-      parents = parentSnapshot.docs.map((doc) => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          name: data.name || '',
-        } as Parent;
-      });
-    } catch (e: any) {
-      console.error('Error fetching parents:', e);
-      error = 'Failed to load parents.';
-    }
-  } else {
-    console.error('Firestore database instance is not available.');
-    dbConnectionFailed = true;
-    error =
-      'Не вдалося підключитися до бази даних. Перевірте конфігурацію Firebase.';
-  }
-  return { props: { parents, dbConnectionFailed, error } };
+export const metadata: Metadata = {
+  title: "Батьки - МАК клуб", // Updated title
 };
-export default function ParentsPage({
-  parents,
-  dbConnectionFailed,
-  error,
-}: ParentsPageProps) {
-  if (dbConnectionFailed || error) {
-    return (
-      <div className="container mx-auto py-10">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">Батьки</h1>
-          <AddParentDialog />
-        </div>
-        {error ? (
-          <Alert variant="destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Помилка конфігурації або завантаження даних</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : <Loading />}
-      </div>
-    );
-  }
 
-  // No need to format further if getParents returns the correct type
-  // const formattedParents = parents.map(p => ({ ...p }));
+// Helper to safely convert Firestore Timestamp or string to Date
+const ensureTimestamp = (value: Timestamp | Date | string | undefined): Timestamp | undefined => {
+  if (!value) return undefined;
+  if (value instanceof Timestamp) return value;
+  if (value instanceof Date) return Timestamp.fromDate(value);
+  // Attempt to parse string - be cautious, this might fail for non-standard formats
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? undefined : Timestamp.fromDate(date);
+};
+
+
+async function getParents(): Promise<{ data: Parent[], error: string | null }> {
+    if (!db) {
+        console.error("Firestore database instance is not available in getParents.");
+        return { data: [], error: "Не вдалося підключитися до бази даних." };
+    }
+    try {
+        const parentsCol = collection(db, 'parents');
+        // Order by first name, case-insensitive might require more complex querying or client-side sort
+        const q = query(parentsCol, orderBy('firstName', 'asc')); // Order by firstName
+        const parentsSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
+
+        const parentsList = parentsSnapshot.docs.map(doc => {
+            const data = doc.data();
+
+            return {
+                id: doc.id,
+                firstName: data.firstName || 'N/A',
+                lastName: data.lastName || 'N/A',
+                phone: data.phone || 'N/A',
+                email: data.email || '', // Ensure email is string or empty string
+                comment: data.comment || '',
+                childrenIds: data.childrenIds || [],
+                childrenCount: data.childrenIds?.length || 0, // Calculate children count
+                createdAt: ensureTimestamp(data.createdAt), // Ensure it's a Timestamp or undefined
+                updatedAt: ensureTimestamp(data.updatedAt),
+            } as Parent; // Cast to Parent
+        });
+        return { data: parentsList, error: null };
+    } catch (error: any) {
+        console.error("Error fetching parents:", error);
+         if (error.code === 'permission-denied') {
+            return { data: [], error: "Немає дозволу на читання даних батьків." };
+        }
+        if (error.code === 'unauthenticated') {
+             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+        }
+        // Check for 'invalid-argument' specifically which might relate to ordering/indexing
+        if (error.code === 'invalid-argument' && error.message.includes('index')) {
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
+        }
+        return { data: [], error: "Не вдалося завантажити дані батьків. Спробуйте оновити сторінку." };
+    }
+}
+
+export default async function ParentsPage() {
+  const { data: parents, error } = await getParents();
+  const dbConnectionFailed = !db; // Though getParents handles this, we double-check
+  const isDataEmpty = !error && parents.length === 0;
+
+   const renderContent = () => {
+         if (dbConnectionFailed) {
+            return (
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Помилка конфігурації</AlertTitle>
+                    <AlertDescription>
+                        Не вдалося підключитися до бази даних. Будь ласка, перевірте конфігурацію Firebase (зокрема projectId та apiKey в змінних середовища).
+                    </AlertDescription>
+                </Alert>
+            );
+        }
+        if (error) {
+             return (
+                 <Alert variant="destructive">
+                     <AlertTriangle className="h-4 w-4" />
+                     <AlertTitle>Помилка завантаження даних</AlertTitle>
+                     <AlertDescription>{error}</AlertDescription>
+                 </Alert>
+             );
+         }
+         if (isDataEmpty) {
+             return (
+                 <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Немає даних</AlertTitle>
+                    <AlertDescription>Ще не додано жодного батька. Натисніть "Додати батька", щоб почати.</AlertDescription>
+                 </Alert>
+             );
+        }
+        if (parents.length > 0) {
+            // Pass parents data to the table
+            return <ParentsDataTable columns={columns} data={parents} />;
+        }
+        // Fallback for unexpected states, potentially show loading or different error
+        return <Loading />; // Or some placeholder
+    }
 
    return (
     <div className="container mx-auto py-10">
@@ -82,7 +126,7 @@ export default function ParentsPage({
         <h1 className="text-3xl font-bold">Батьки</h1>
         <AddParentDialog />
       </div>
-      <ParentsDataTable columns={columns} data={parents} />
+       {renderContent()}
     </div>
   );
 };
