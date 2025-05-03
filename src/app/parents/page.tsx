@@ -12,7 +12,7 @@ import { AlertTriangle } from "lucide-react";
 async function getParents(): Promise<Parent[] | null> {
    // Check if db is initialized
   if (!db) {
-    console.error("Firestore database instance is not available.");
+    console.error("Firestore database instance is not available in getParents.");
     return null; // Indicate error or inability to fetch data
   }
   try {
@@ -48,20 +48,25 @@ async function getParents(): Promise<Parent[] | null> {
 export default async function ParentsPage() {
   const parents = await getParents();
 
-  // Handle the case where data fetching failed
-  if (parents === null) {
+  // Determine if the database connection itself failed vs. a data fetching error
+  const dbConnectionFailed = !db;
+
+  // Handle the case where data fetching failed or DB connection failed
+    if (parents === null || dbConnectionFailed) {
     return (
       <div className="container mx-auto py-10">
          <div className="flex justify-between items-center mb-6">
            <h1 className="text-3xl font-bold">Батьки</h1>
-           {/* Optionally disable Add button if DB connection failed */}
+           {/* AddParentDialog internally checks if db is available */}
            <AddParentDialog />
          </div>
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Помилка завантаження даних</AlertTitle>
+          <AlertTitle>Помилка конфігурації або завантаження даних</AlertTitle>
           <AlertDescription>
-            Не вдалося завантажити список батьків. Перевірте ваше з'єднання з Інтернетом та конфігурацію Firebase або спробуйте пізніше.
+             {dbConnectionFailed
+                ? "Не вдалося підключитися до бази даних. Будь ласка, перевірте конфігурацію Firebase (зокрема projectId та apiKey в змінних середовища)."
+                : "Не вдалося завантажити список батьків. Перевірте ваше з'єднання з Інтернетом або спробуйте пізніше."}
           </AlertDescription>
         </Alert>
       </div>
