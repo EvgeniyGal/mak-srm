@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
+import { doc, deleteDoc } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import {
   AlertDialog,
@@ -15,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-// import { deleteParentAction } from "../actions"; // Assuming you have a server action
+// import { deleteParentAction } from "../actions"; // Assuming server action
 
 interface DeleteParentDialogProps {
   parentId: string;
@@ -36,14 +38,12 @@ export function DeleteParentDialog({
   async function handleDelete() {
     setIsDeleting(true);
     console.log("Attempting to delete parent:", parentId);
+     // TODO: Implement Server Action for deleting parent
+     // For now, client-side delete for demonstration (not recommended for production)
     try {
-      // TODO: Replace console.log with actual server action call
-      // await deleteParentAction(parentId);
-
-       // Simulate API call delay
-       await new Promise(resolve => setTimeout(resolve, 1000));
-       console.log("Simulated delete success");
-
+       const parentRef = doc(db, "parents", parentId);
+       await deleteDoc(parentRef);
+       console.log("Parent deleted successfully");
 
       onOpenChange(false); // Close dialog on success
       toast({
@@ -51,7 +51,8 @@ export function DeleteParentDialog({
         description: `${parentName} успішно видалено.`,
          variant: "default",
       });
-      // TODO: Trigger data refresh / revalidation
+       // Consider revalidating data or using real-time listeners
+       window.location.reload(); // Simple refresh for now
     } catch (error) {
       console.error("Не вдалося видалити батька:", error);
       toast({

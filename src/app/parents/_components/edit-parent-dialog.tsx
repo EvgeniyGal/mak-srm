@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { doc, updateDoc } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { parentSchema, type ParentInput } from "@/lib/validators";
 import type { Parent } from "../types";
-// import { updateParentAction } from "../actions"; // Assuming you have a server action
+// import { updateParentAction } from "../actions"; // Assuming server action
 
 interface EditParentDialogProps {
   parent: Parent;
@@ -40,6 +42,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
 
   const form = useForm<ParentInput>({
     resolver: zodResolver(parentSchema),
+    // Initialize with parent data
     defaultValues: {
       firstName: parent.firstName,
       lastName: parent.lastName,
@@ -50,7 +53,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
     },
   });
 
-   // Reset form when the parent data changes (e.g., opening dialog for a different parent)
+   // Reset form when the parent data changes or dialog opens
    useEffect(() => {
     if (isOpen) {
       form.reset({
@@ -69,14 +72,15 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
 
   async function onSubmit(values: ParentInput) {
      console.log("Submitting updated values:", values);
+     // TODO: Implement Server Action for updating parent
+     // For now, client-side update for demonstration (not recommended for production)
      try {
-        // TODO: Replace console.log with actual server action call
-        // await updateParentAction(parent.id, values);
-
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-         console.log("Simulated update success");
-
+        const parentRef = doc(db, "parents", parent.id);
+        await updateDoc(parentRef, {
+            ...values,
+             updatedAt: new Date(), // Add an update timestamp if needed
+        });
+         console.log("Parent updated successfully");
 
         onOpenChange(false); // Close dialog on success
         toast({
@@ -84,7 +88,8 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
            description: `${values.firstName} ${values.lastName} успішно оновлено.`,
             variant: "default",
         });
-        // TODO: Trigger data refresh / revalidation
+        // Consider revalidating data or using real-time listeners
+         window.location.reload(); // Simple refresh for now
      } catch (error) {
         console.error("Не вдалося оновити батька:", error);
         toast({
@@ -140,7 +145,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
                 <FormItem>
                   <FormLabel>Номер телефону</FormLabel>
                   <FormControl>
-                    <Input type="tel" placeholder="123-456-7890" {...field} />
+                    <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

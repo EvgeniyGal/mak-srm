@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
-import { uk } from 'date-fns/locale'; // Import Ukrainian locale
+import { uk } from 'date-fns/locale';
+import { doc, updateDoc, Timestamp } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
 import {
@@ -39,20 +41,32 @@ import type { Child } from "../types";
 // import { updateChildAction } from "../actions"; // Assuming server action
 
 interface EditChildDialogProps {
-  child: Child; // Expecting dob as a Date object here
+  child: Child; // Expecting dob as a string (formatted) or Date (from initial load/edit state)
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+// Helper to safely convert to Date
+const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefined => {
+  if (!value) return undefined;
+  if (value instanceof Date) return value;
+  if (value instanceof Timestamp) return value.toDate();
+  // Attempt to parse string, might need more robust parsing depending on format
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? undefined : date;
+};
+
+
 export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialogProps) {
   const { toast } = useToast();
+  const initialDobDate = ensureDate(child.rawDob || child.dob); // Use rawDob first
 
   const form = useForm<ChildInput>({
     resolver: zodResolver(childSchema),
-    // Ensure dob is a Date object
+    // Initialize with child data, ensuring dob is a Date object
     defaultValues: {
       firstName: child.firstName,
-      dob: child.dob instanceof Date ? child.dob : new Date(child.dob), // Ensure it's a Date
+      dob: initialDobDate, // Use the safely converted date
       comment: child.comment ?? "",
       parentIds: child.parentIds ?? [],
     },
@@ -61,9 +75,8 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
    // Reset form when the child data changes or dialog opens
    useEffect(() => {
     if (isOpen) {
-       // Ensure dob is a valid Date object before resetting
-       const dobDate = child.dob instanceof Date ? child.dob : new Date(child.dob);
-       if (!isNaN(dobDate.getTime())) { // Check if the date is valid
+        const dobDate = ensureDate(child.rawDob || child.dob);
+       if (dobDate && !isNaN(dobDate.getTime())) { // Check if the date is valid
             form.reset({
                 firstName: child.firstName,
                 dob: dobDate,
@@ -71,8 +84,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                 parentIds: child.parentIds ?? [],
             });
        } else {
-           // Handle invalid date case, maybe reset with undefined or show an error
-            console.error("Invalid date provided for child:", child.firstName);
+           console.error("Invalid date provided for child:", child.firstName, child.rawDob, child.dob);
              form.reset({
                 firstName: child.firstName,
                 dob: undefined, // Reset to undefined if date is invalid
@@ -87,19 +99,20 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
 
   async function onSubmit(values: ChildInput) {
      console.log("Submitting updated values:", values);
+     // Convert JavaScript Date back to Firestore Timestamp before saving
       const submitData = {
         ...values,
-        dob: values.dob, // Already a Date object from the form
+        dob: Timestamp.fromDate(values.dob), // Convert to Timestamp
+        updatedAt: Timestamp.now(), // Add an update timestamp
      };
       console.log("Data to submit:", submitData);
 
+     // TODO: Implement Server Action for updating child
+     // For now, client-side update for demonstration (not recommended for production)
      try {
-        // TODO: Replace console.log with actual server action call
-        // await updateChildAction(child.id, submitData);
-
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        console.log("Simulated update success");
+        const childRef = doc(db, "children", child.id);
+        await updateDoc(childRef, submitData);
+        console.log("Child updated successfully");
 
         onOpenChange(false); // Close dialog on success
         toast({
@@ -107,7 +120,8 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
            description: `${values.firstName} успішно оновлено.`,
            variant: "default",
         });
-        // TODO: Trigger data refresh / revalidation
+        // Consider revalidating data or using real-time listeners
+         window.location.reload(); // Simple refresh for now
      } catch (error) {
         console.error("Не вдалося оновити дитину:", error);
         toast({
@@ -160,7 +174,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                           )}
                         >
                           {field.value ? (
-                             format(field.value instanceof Date ? field.value : new Date(field.value), "PPP", { locale: uk }) // Ensure format works with Date
+                             format(field.value, "PPP", { locale: uk }) // Format the Date object
                           ) : (
                             <span>Виберіть дату</span>
                           )}
@@ -171,13 +185,13 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                     <PopoverContent className="w-auto p-0" align="start">
                       <Calendar
                         mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
+                        selected={field.value} // Pass the Date object
+                        onSelect={field.onChange} // Receives a Date object
                         disabled={(date) =>
                           date > new Date() || date < new Date("1900-01-01")
                         }
-                         initialFocus // Good for accessibility
-                         locale={uk} // Add Ukrainian locale to Calendar
+                         initialFocus
+                         locale={uk}
                       />
                     </PopoverContent>
                   </Popover>

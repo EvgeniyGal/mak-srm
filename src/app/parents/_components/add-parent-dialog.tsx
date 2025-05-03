@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusCircle, Loader2 } from "lucide-react";
+import { collection, addDoc } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +29,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { parentSchema, type ParentInput } from "@/lib/validators";
-// import { addParentAction } from "../actions"; // Assuming you have a server action
+// We might need a server action for robust implementation later
+// import { addParentAction } from "../actions";
 
 export function AddParentDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -49,22 +52,25 @@ export function AddParentDialog() {
 
   async function onSubmit(values: ParentInput) {
      console.log("Submitting values:", values);
+     // TODO: Implement Server Action for adding parent
+     // For now, client-side add for demonstration (not recommended for production)
      try {
-        // TODO: Replace console.log with actual server action call
-        // await addParentAction(values);
-
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        console.log("Simulated add success");
+        const parentsCol = collection(db, 'parents');
+        const docRef = await addDoc(parentsCol, {
+          ...values,
+          createdAt: new Date(), // Add a timestamp if needed
+        });
+        console.log("Parent added with ID: ", docRef.id);
 
         form.reset();
         setIsOpen(false);
         toast({
            title: "Батька додано",
            description: `${values.firstName} ${values.lastName} успішно додано.`,
-           variant: "default", // Use default variant which is not destructive
+           variant: "default",
         });
-        // TODO: Trigger data refresh / revalidation
+        // Consider revalidating data or using real-time listeners
+        window.location.reload(); // Simple refresh for now
      } catch (error) {
         console.error("Не вдалося додати батька:", error);
         toast({
@@ -125,7 +131,7 @@ export function AddParentDialog() {
                 <FormItem>
                   <FormLabel>Номер телефону</FormLabel>
                   <FormControl>
-                    <Input type="tel" placeholder="123-456-7890" {...field} />
+                    <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

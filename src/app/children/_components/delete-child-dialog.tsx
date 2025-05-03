@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
+import { doc, deleteDoc } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import {
   AlertDialog,
@@ -36,13 +38,12 @@ export function DeleteChildDialog({
   async function handleDelete() {
     setIsDeleting(true);
     console.log("Attempting to delete child:", childId);
+    // TODO: Implement Server Action for deleting child
+    // For now, client-side delete for demonstration (not recommended for production)
     try {
-      // TODO: Replace console.log with actual server action call
-      // await deleteChildAction(childId);
-
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      console.log("Simulated delete success");
+      const childRef = doc(db, "children", childId);
+      await deleteDoc(childRef);
+      console.log("Child deleted successfully");
 
       onOpenChange(false); // Close dialog on success
       toast({
@@ -50,7 +51,8 @@ export function DeleteChildDialog({
         description: `${childName} успішно видалено.`,
         variant: "default",
       });
-      // TODO: Trigger data refresh / revalidation
+      // Consider revalidating data or using real-time listeners
+       window.location.reload(); // Simple refresh for now
     } catch (error) {
       console.error("Не вдалося видалити дитину:", error);
       toast({

@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusCircle, Loader2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
-import { uk } from 'date-fns/locale'; // Import Ukrainian locale
+import { uk } from 'date-fns/locale';
+import { collection, addDoc, Timestamp } from "firebase/firestore"; // Import Firestore functions
+import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
 import {
@@ -46,7 +48,7 @@ export function AddChildDialog() {
     resolver: zodResolver(childSchema),
     defaultValues: {
       firstName: "",
-      // dob: undefined, // Let the validator handle required error
+      dob: undefined, // Let the validator handle required error
       comment: "",
       parentIds: [],
     },
@@ -56,20 +58,20 @@ export function AddChildDialog() {
 
    async function onSubmit(values: ChildInput) {
      console.log("Submitting values:", values);
-     // Ensure dob is included correctly
+     // Convert JavaScript Date to Firestore Timestamp before saving
      const submitData = {
         ...values,
-        dob: values.dob, // Already a Date object from the form
+        dob: Timestamp.fromDate(values.dob), // Convert to Timestamp
+        createdAt: Timestamp.now(), // Add a creation timestamp
      };
      console.log("Data to submit:", submitData);
 
+     // TODO: Implement Server Action for adding child
+     // For now, client-side add for demonstration (not recommended for production)
      try {
-        // TODO: Replace console.log with actual server action call
-        // await addChildAction(submitData);
-
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        console.log("Simulated add success");
+        const childrenCol = collection(db, 'children');
+        const docRef = await addDoc(childrenCol, submitData);
+        console.log("Child added with ID: ", docRef.id);
 
         form.reset();
         setIsOpen(false);
@@ -78,7 +80,8 @@ export function AddChildDialog() {
            description: `${values.firstName} успішно додано.`,
            variant: "default",
         });
-        // TODO: Trigger data refresh / revalidation
+        // Consider revalidating data or using real-time listeners
+        window.location.reload(); // Simple refresh for now
      } catch (error) {
         console.error("Не вдалося додати дитину:", error);
         toast({
