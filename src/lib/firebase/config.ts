@@ -56,4 +56,4 @@ if (firebaseConfig.projectId) {
 }
 
 
-export { app, db /*, auth, storage */ };
+export { app, db};

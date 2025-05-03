@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale'; // Import Ukrainian locale
+import { Timestamp } from "firebase/firestore";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +20,16 @@ import { Child } from "../types"; // Adjust the import path
 import { DeleteChildDialog } from "./delete-child-dialog";
 import { EditChildDialog } from "./edit-child-dialog";
 import { useState } from 'react';
+
+// Helper to safely convert to Date (moved here for consistency or keep in utils)
+const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefined => {
+  if (!value) return undefined;
+  if (value instanceof Date) return value;
+  if (value instanceof Timestamp) return value.toDate();
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? undefined : date;
+};
+
 
 export const columns: ColumnDef<Child>[] = [
   {
@@ -59,7 +70,7 @@ export const columns: ColumnDef<Child>[] = [
      cell: ({ row }) => <div className="pl-4">{row.getValue("firstName")}</div>,
   },
   {
-    accessorKey: "dob",
+    accessorKey: "dob", // This now holds the pre-formatted string from page.tsx
     header: ({ column }) => {
       return (
         <Button
@@ -72,15 +83,25 @@ export const columns: ColumnDef<Child>[] = [
       );
     },
     cell: ({ row }) => {
-      // Value is pre-formatted in the page component using Ukrainian locale
-      const dob = row.getValue("dob");
-      return <div className="pl-4">{dob as string}</div>;
+      // Value is pre-formatted string from page.tsx
+      const dobFormatted = row.getValue("dob");
+      return <div className="pl-4">{dobFormatted as string}</div>;
+    },
+    // Sorting might need custom logic if based on rawDob
+    sortingFn: (rowA, rowB, columnId) => {
+       const dateA = rowA.original.rawDob;
+       const dateB = rowB.original.rawDob;
+       if (!dateA && !dateB) return 0;
+       if (!dateA) return 1; // Nulls/undefined dates sort last
+       if (!dateB) return -1;
+       return dateA.getTime() - dateB.getTime();
     },
   },
    {
-    accessorKey: "parentCount", // Assuming a way to count parents
+    accessorKey: "parentCount", // Display calculated parent count
     header: "Батьки",
      cell: ({ row }) => <div className="text-center">{row.original.parentCount ?? 0}</div>,
+     enableSorting: false, // Disable sorting for calculated field for now
   },
   {
     accessorKey: "comment",
@@ -88,6 +109,7 @@ export const columns: ColumnDef<Child>[] = [
      cell: ({ row }) => (
         <div className="truncate max-w-xs">{row.getValue("comment")}</div>
     ),
+    enableSorting: false, // Comments usually not sorted
   },
   {
     id: "actions",
@@ -96,8 +118,15 @@ export const columns: ColumnDef<Child>[] = [
       const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-      // Ensure rawDob exists and is a Date object for the edit form
-      const rawDob = child.rawDob instanceof Date ? child.rawDob : new Date(child.rawDob || child.dob);
+       // Ensure rawDob (which should be a Date object from page.tsx) is valid for the edit form
+       const dobForEdit = child.rawDob instanceof Date ? child.rawDob : undefined;
+
+       // Prepare the data for the Edit dialog, ensuring dob is a Date
+        const childForEdit = {
+            ...child,
+            dob: dobForEdit, // Pass the Date object
+        };
+
 
       return (
         <>
@@ -114,9 +143,9 @@ export const columns: ColumnDef<Child>[] = [
                 Копіювати ID дитини
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
+               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)} disabled={!dobForEdit}>
                  <Pencil className="mr-2 h-4 w-4" />
-                 Редагувати
+                 Редагувати { !dobForEdit ? '(Помилка дати)' : '' }
                </DropdownMenuItem>
                <DropdownMenuItem
                  onClick={() => setIsDeleteDialogOpen(true)}
@@ -127,11 +156,14 @@ export const columns: ColumnDef<Child>[] = [
                </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <EditChildDialog
-             child={{ ...child, dob: rawDob }} // Pass the valid Date object
-             isOpen={isEditDialogOpen}
-             onOpenChange={setIsEditDialogOpen}
-           />
+          {/* Pass the prepared child object with Date dob */}
+           {dobForEdit && (
+                <EditChildDialog
+                    child={childForEdit as Child & { dob: Date }} // Assert dob is Date
+                    isOpen={isEditDialogOpen}
+                    onOpenChange={setIsEditDialogOpen}
+                />
+           )}
           <DeleteChildDialog
             childId={child.id}
             childName={child.firstName}

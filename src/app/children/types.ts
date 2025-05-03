@@ -1,13 +1,13 @@
-import type { Timestamp } from 'firebase/firestore';
+import { Timestamp, DocumentData } from 'firebase/firestore';
 
-export interface Child {
-  id: string; // Unique identifier for the child
+export interface Child extends DocumentData {
+  id: string;
   firstName: string;
-  // dob can be Date (from client/form) or Timestamp (from Firestore) or string (formatted)
-  dob: Date | Timestamp | string;
-  rawDob?: Date; // Always store the original Date object for editing
-  comment?: string | null; // Comment is optional
-  parentIds?: string[]; // Array of associated parent IDs (optional)
-  parentCount?: number; // Derived or stored count of parents (optional for display)
-  // Add any other relevant fields
+  dob: Timestamp | Date | string; // Firestore returns Timestamp, form uses Date, table might use string
+  rawDob?: Date; // Store the Date object after fetching for editing
+  comment?: string;
+  parentIds?: string[];
+  parentCount?: number; // Calculated field for display
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }
