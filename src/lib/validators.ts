@@ -30,4 +30,35 @@ export const clientSchema = z.object({ // Renamed from parentSchema
 
 export type ClientInput = z.infer<typeof clientSchema>; // Renamed from ParentInput
 
-// Note: The original childSchema (for a separate collection) is removed as children are now embedded.
+
+// --- Schemas for Classes ---
+
+// Schema for a reference to a child enrolled in a class
+export const classChildReferenceSchema = z.object({
+  id: z.string().min(1, { message: "ID дитини обов'язковий" }),
+  firstName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
+  clientId: z.string().min(1, { message: "ID клієнта обов'язковий" }),
+});
+
+export type ClassChildReferenceInput = z.infer<typeof classChildReferenceSchema>;
+
+// Schema for a schedule entry
+export const scheduleEntrySchema = z.object({
+  id: z.string().min(1), // Unique ID for the entry
+  day: z.string().min(1, { message: "День тижня обов'язковий" }), // e.g., "Пн", "Вівторок" etc.
+  // Basic time format validation (HH:MM)
+  time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Неправильний формат часу (HH:MM)" }),
+});
+
+export type ScheduleEntryInput = z.infer<typeof scheduleEntrySchema>;
+
+// Main schema for the Class document
+export const classSchema = z.object({
+  title: z.string().min(1, { message: "Назва заняття обов'язкова" }),
+  capacity: z.coerce.number().int().positive({ message: "Місткість повинна бути позитивним числом" }),
+  latency: z.string().min(1, { message: "Тривалість обов'язкова" }), // e.g., "45 хвилин"
+  children: z.array(classChildReferenceSchema).optional().default([]), // Array of child references
+  schedule: z.array(scheduleEntrySchema).min(1, { message: "Потрібен хоча б один запис у розкладі" }), // Must have at least one schedule entry
+});
+
+export type ClassInput = z.infer<typeof classSchema>;

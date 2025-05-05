@@ -13,7 +13,7 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { Home, Users, Baby, Club } from 'lucide-react'; // Import Club icon
+import { Home, Users, Club, BookOpen } from 'lucide-react'; // Import BookOpen icon
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Toaster } from "@/components/ui/toaster"; // Import Toaster
@@ -62,16 +62,15 @@ export default function RootLayout({
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
-                {/* Removed Children link
-                <SidebarMenuItem>
-                   <Link href="/children" passHref>
-                    <SidebarMenuButton tooltip="Діти">
-                      <Baby />
-                      <span>Діти</span>
+                 <SidebarMenuItem>
+                  <Link href="/classes" passHref>
+                    <SidebarMenuButton tooltip="Заняття">
+                      <BookOpen />
+                      <span>Заняття</span>
                     </SidebarMenuButton>
-                   </Link>
+                  </Link>
                 </SidebarMenuItem>
-                */}
+                {/* Removed Children link */}
               </SidebarMenu>
             </SidebarContent>
             {/* Optional Sidebar Footer */}

@@ -1,0 +1,234 @@
+// src/app/classes/_components/manage-schedule-dialog.tsx
+"use client";
+
+import { useEffect, useState } from "react";
+import { useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Trash2, CalendarPlus } from "lucide-react";
+import { doc, updateDoc, Timestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase/config";
+import { z } from "zod";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import type { ScheduleEntry } from "../types";
+import { scheduleEntrySchema } from "@/lib/validators"; // Import the single entry schema
+
+interface ManageScheduleDialogProps {
+  classId: string;
+  currentSchedule: ScheduleEntry[];
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+// Schema for the form, validating the array of schedule entries
+const manageScheduleFormSchema = z.object({
+    schedule: z.array(scheduleEntrySchema).min(1, "Потрібен хоча б один запис розкладу"),
+});
+
+type ManageScheduleFormInput = z.infer<typeof manageScheduleFormSchema>;
+
+const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+
+export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenChange }: ManageScheduleDialogProps) {
+  const { toast } = useToast();
+  const isDbAvailable = !!db;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const form = useForm<ManageScheduleFormInput>({
+    resolver: zodResolver(manageScheduleFormSchema),
+    defaultValues: {
+      schedule: currentSchedule.length > 0 ? currentSchedule : [{ id: `${Date.now()}`, day: "", time: "" }], // Initialize with current or one empty
+    },
+  });
+
+  const { fields: scheduleFields, append: appendSchedule, remove: removeSchedule, replace } = useFieldArray({
+    control: form.control,
+    name: "schedule",
+  });
+
+  // Reset form when dialog opens or currentSchedule changes
+  useEffect(() => {
+    if (isOpen) {
+      // Ensure IDs are present for existing entries or generate new ones for initial load
+      const initialSchedule = (currentSchedule.length > 0 ? currentSchedule : [{ day: "", time: "" }]).map(entry => ({
+          ...entry,
+          id: entry.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` // Ensure ID exists
+      }));
+      replace(initialSchedule); // Use replace to sync field array state
+    }
+  }, [isOpen, currentSchedule, replace]);
+
+
+  async function onSubmit(values: ManageScheduleFormInput) {
+     setIsSubmitting(true);
+     console.log("Updating schedule for class:", classId, "with values:", values.schedule);
+
+      if (!db) {
+        console.error("Firestore DB instance is not available.");
+        toast({
+            title: "Помилка",
+            description: "Не вдалося підключитися до бази даних.",
+            variant: "destructive",
+        });
+         setIsSubmitting(false);
+        return;
+     }
+
+     try {
+        const classRef = doc(db, "classes", classId);
+        // Ensure all schedule entries have a unique ID before updating
+        const scheduleWithIds = values.schedule.map(entry => ({
+            ...entry,
+            id: entry.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` // Ensure ID exists
+        }));
+
+        await updateDoc(classRef, {
+            schedule: scheduleWithIds,
+            updatedAt: Timestamp.now(),
+        });
+         console.log("Schedule updated successfully for class:", classId);
+
+        onOpenChange(false);
+        toast({
+           title: "Розклад оновлено",
+           description: `Розклад заняття успішно оновлено.`,
+            variant: "default",
+        });
+         window.location.reload(); // Simple refresh
+     } catch (error) {
+        console.error("Не вдалося оновити розклад:", error);
+        toast({
+           title: "Помилка",
+           description: "Не вдалося оновити розклад. Будь ласка, спробуйте ще раз.",
+           variant: "destructive",
+        });
+     } finally {
+         setIsSubmitting(false);
+     }
+  }
+
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Керувати розкладом</DialogTitle>
+          <DialogDescription>
+            {isDbAvailable
+              ? 'Додайте, редагуйте або видаліть час проведення заняття.'
+              : 'База даних недоступна.'}
+          </DialogDescription>
+        </DialogHeader>
+         {isDbAvailable ? (
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
+                 {/* Schedule Field Array */}
+                 <div className="space-y-3">
+                    <FormLabel>Розклад</FormLabel>
+                    {scheduleFields.map((field, index) => (
+                      <div key={field.id} className="flex items-end gap-2 p-3 border rounded-md relative">
+                         <FormField
+                           control={form.control}
+                           name={`schedule.${index}.day`}
+                           render={({ field }) => (
+                             <FormItem className="flex-1">
+                               <FormLabel className="text-xs">День</FormLabel>
+                               <Select onValueChange={field.onChange} value={field.value} >
+                                 <FormControl>
+                                   <SelectTrigger>
+                                     <SelectValue placeholder="Оберіть день" />
+                                   </SelectTrigger>
+                                 </FormControl>
+                                 <SelectContent>
+                                   {daysOfWeek.map(day => (
+                                     <SelectItem key={day} value={day}>{day}</SelectItem>
+                                   ))}
+                                 </SelectContent>
+                               </Select>
+                               <FormMessage />
+                             </FormItem>
+                           )}
+                         />
+                        <FormField
+                          control={form.control}
+                          name={`schedule.${index}.time`}
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <FormLabel className="text-xs">Час (HH:MM)</FormLabel>
+                              <FormControl>
+                                <Input type="time" placeholder="10:00" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                         <Button
+                           type="button"
+                           variant="ghost"
+                           size="icon"
+                           onClick={() => removeSchedule(index)}
+                           disabled={scheduleFields.length <= 1}
+                           className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-destructive"
+                         >
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">Видалити час</span>
+                         </Button>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => appendSchedule({ id: `${Date.now()}`, day: "", time: "" })}
+                      className="mt-2 w-full"
+                    >
+                      <CalendarPlus className="mr-2 h-4 w-4" />
+                      Додати час до розкладу
+                    </Button>
+                     <FormMessage>{form.formState.errors.schedule?.root?.message}</FormMessage> {/* Display root error for min length */}
+                 </div>
+
+                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 -mx-6 px-6 border-t">
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                    Скасувати
+                </Button>
+                <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
+                    {isSubmitting ? (
+                    <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                    </>
+                    ) : (
+                    "Зберегти розклад"
+                    )}
+                </Button>
+                </DialogFooter>
+            </form>
+            </Form>
+        ) : (
+             <div className="py-4 text-center text-muted-foreground">
+                 Неможливо редагувати розклад через проблеми з базою даних.
+             </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
