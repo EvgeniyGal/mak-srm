@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusCircle, Loader2, Trash2, CalendarPlus } from "lucide-react";
 import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
+import { z } from "zod"; // Import zod
 
 import { Button } from "@/components/ui/button";
 import {
