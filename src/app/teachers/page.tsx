@@ -45,16 +45,17 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
     }
 };
 
-// Helper to process assigned classes references array - Store only class IDs
+// Helper to process assigned classes references array - Store only class IDs and filter invalid ones
 const processAssignedClasses = (assignedClassesData: any[] | undefined): TeacherClassReferenceInput[] => {
     if (!assignedClassesData || !Array.isArray(assignedClassesData)) {
         return [];
     }
-    // Map to the reference input type (classId only)
-    return assignedClassesData.map((classRef: any) => ({
-        classId: classRef.classId || '', // Ensure classId exists
-        // title: classRef.title || 'N/A', // Remove title
-    }));
+    // Map to the reference input type (classId only) and filter out invalid ones
+    return assignedClassesData
+        .map((classRef: any) => ({
+            classId: classRef?.classId || '', // Ensure classId exists, default to empty string if not
+        }))
+        .filter(ref => typeof ref.classId === 'string' && ref.classId.trim() !== ''); // Filter out invalid refs
 };
 
 async function getTeachers(): Promise<{ data: Teacher[], error: string | null }> {
@@ -72,7 +73,7 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
 
             const createdAtString = formatTimestamp(data.createdAt);
             const updatedAtString = formatTimestamp(data.updatedAt);
-            // Process assignedClasses to store only IDs
+            // Process assignedClasses to store only valid IDs
             const assignedClassesArray = processAssignedClasses(data.assignedClasses);
 
             // Construct the Teacher object with only IDs for references
@@ -82,7 +83,7 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
                 lastName: data.lastName || 'N/A',
                 phone: data.phone || '',
                 email: data.email || '',
-                assignedClasses: assignedClassesArray, // Array of TeacherClassReferenceInput
+                assignedClasses: assignedClassesArray, // Array of TeacherClassReferenceInput (filtered)
                 createdAt: createdAtString,
                 updatedAt: updatedAtString,
             } satisfies Teacher; // Use satisfies with the correct Teacher type definition

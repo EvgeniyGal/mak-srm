@@ -39,7 +39,10 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
 
   // Fetch class titles based on references
   const fetchClassDetails = useCallback(async () => {
-    if (!db || assignedClassRefs.length === 0) {
+    // Filter out invalid references immediately
+    const validRefs = assignedClassRefs.filter(ref => ref && typeof ref.classId === 'string' && ref.classId.trim() !== '');
+
+    if (!db || validRefs.length === 0) {
       setClassDetails([]);
       return;
     }
@@ -48,22 +51,18 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
     const details: { title: string; id: string }[] = [];
 
     try {
-      const classPromises = assignedClassRefs
-       .filter(ref => ref && typeof ref.classId === 'string' && ref.classId.trim() !== '') // Add safety check for valid classId
-       .map(ref => getDoc(doc(db, 'classes', ref.classId))); // Use ref.classId here
+        const classPromises = validRefs.map(ref => getDoc(doc(db, 'classes', ref.classId)));
+        const classDocs = await Promise.all(classPromises);
 
-      const classDocs = await Promise.all(classPromises);
-
-      classDocs.forEach((classDoc, index) => {
-        const originalRef = assignedClassRefs[index]; // Get original ref for ID
-        if (classDoc.exists()) {
-          const classData = classDoc.data() as Class;
-          details.push({ title: classData.title, id: classDoc.id });
-        } else {
-          // Use originalRef.classId here, ensure it's valid before using
-           const classId = originalRef && typeof originalRef.classId === 'string' ? originalRef.classId : `invalid-ref-${index}`;
-           details.push({ title: 'Невідомо', id: classId }); // Handle case where class not found
-        }
+        classDocs.forEach((classDoc, index) => {
+            const originalRef = validRefs[index]; // Use index from validRefs
+            if (classDoc.exists()) {
+                const classData = classDoc.data() as Class;
+                details.push({ title: classData.title, id: classDoc.id });
+            } else {
+                // If classDoc doesn't exist, still use the valid ID from originalRef
+                details.push({ title: 'Невідомо', id: originalRef.classId }); // Handle case where class not found
+            }
       });
       setClassDetails(details);
     } catch (err) {
