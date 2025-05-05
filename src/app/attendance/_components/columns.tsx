@@ -5,37 +5,29 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import { format, parseISO } from 'date-fns';
 import { uk } from 'date-fns/locale';
-import { useState, useEffect } from 'react'; // Import useEffect
+import { useState, useEffect } from 'react';
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AttendanceRecord } from "../types";
-import { DeleteAttendanceDialog } from "./delete-attendance-dialog"; // To be created
+import { AttendanceRecordWithDetails } from "../types"; // Import the type with details
+import { DeleteAttendanceDialog } from "./delete-attendance-dialog";
 
 // Client-side component to render the formatted date safely
-function FormattedDate({ dateValue }: { dateValue: string | Date | any }) {
+function FormattedDate({ dateValue }: { dateValue?: string }) { // Accept string date
     const [formattedDate, setFormattedDate] = useState<string | null>(null);
 
     useEffect(() => {
         let date: Date | null = null;
         try {
-            if (dateValue instanceof Date) {
-                date = dateValue;
-            } else if (dateValue && typeof dateValue === 'object' && 'seconds' in dateValue) {
-                // Handle Firestore Timestamp object
-                date = new Date(dateValue.seconds * 1000 + (dateValue.nanoseconds || 0) / 1_000_000);
-            } else if (typeof dateValue === 'string') {
-                 // Try parsing ISO string
-                 date = new Date(dateValue);
-                 // Check if parsing was successful
+            if (dateValue) {
+                 date = new Date(dateValue); // Parse ISO string
                  if (isNaN(date.getTime())) {
                     date = null;
                  }
             }
 
             if (date) {
-                // Format date and time only on the client
                 setFormattedDate(format(date, "PPP p", { locale: uk }));
             } else {
                 setFormattedDate("Невірно");
@@ -44,10 +36,9 @@ function FormattedDate({ dateValue }: { dateValue: string | Date | any }) {
             console.error("Error parsing/formatting recordedAt:", dateValue, e);
             setFormattedDate("Помилка");
         }
-    }, [dateValue]); // Re-run effect if dateValue changes
+    }, [dateValue]);
 
      if (formattedDate === null) {
-        // Show a placeholder or nothing while loading on the client
         return <div className="text-sm text-muted-foreground italic">Завантаження...</div>;
      }
 
@@ -55,7 +46,7 @@ function FormattedDate({ dateValue }: { dateValue: string | Date | any }) {
 }
 
 
-export const columns: ColumnDef<AttendanceRecord>[] = [
+export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the type with details
   {
     accessorKey: "date",
     header: ({ column }) => (
@@ -71,19 +62,18 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
         const dateString = row.getValue("date");
         if (typeof dateString !== 'string') return null;
         try {
-            // Assuming dateString is 'YYYY-MM-DD'
-            const date = parseISO(dateString + 'T00:00:00Z'); // Parse as UTC date part
+            const date = parseISO(dateString + 'T00:00:00Z');
             return <div className="pl-4">{format(date, "PPP", { locale: uk })}</div>;
         } catch (e) {
             console.error("Error parsing date:", dateString, e);
             return <div className="pl-4 text-destructive">Невірна дата</div>;
         }
     },
-    sortingFn: 'datetime', // Use datetime sorting
-    filterFn: 'equalsString', // Enable exact string matching for date filter
+    sortingFn: 'datetime',
+    filterFn: 'equalsString',
   },
   {
-    accessorKey: "childName",
+    accessorKey: "childName", // Use the fetched childName
     header: ({ column }) => (
       <Button
         variant="ghost"
@@ -103,7 +93,7 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
     ),
   },
   {
-    accessorKey: "className",
+    accessorKey: "className", // Use the fetched className
     header: ({ column }) => (
       <Button
         variant="ghost"
@@ -116,26 +106,14 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
      cell: ({ row }) => <div className="pl-4">{row.getValue("className")}</div>,
   },
    {
-    accessorKey: "classId", // Add hidden column for filtering by ID
-    header: undefined, // No visible header
-    cell: undefined, // No visible cell content
-    enableHiding: true, // Allows hiding if needed, but primary use is filtering
+    accessorKey: "classId", // Still needed for filtering
+    header: undefined,
+    cell: undefined,
+    enableHiding: true,
     enableSorting: false,
-    filterFn: 'equalsString', // Enable filtering by exact classId match
+    filterFn: 'equalsString',
   },
-  // Removed "recordedAt" column
-  // {
-  //   accessorKey: "recordedAt",
-  //   header: "Записано",
-  //    cell: ({ row }) => {
-  //      const recordedAt = row.original.recordedAt;
-  //      if (!recordedAt) return <div className="text-muted-foreground italic">N/A</div>;
-  //      // Render the client-side component for safe date formatting
-  //      return <FormattedDate dateValue={recordedAt} />;
-  //    },
-  //    enableSorting: true,
-  //    sortingFn: 'datetime',
-  // },
+  // Removed recordedAt column as requested
   {
     id: "actions",
     cell: function Cell({ row }) {
@@ -155,8 +133,8 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
           </Button>
           <DeleteAttendanceDialog
             recordId={record.id}
-            recordDate={record.date}
-            childName={record.childName}
+            recordDate={record.date} // Pass date string
+            childName={record.childName} // Pass names from detailed record
             className={record.className}
             isOpen={isDeleteDialogOpen}
             onOpenChange={setIsDeleteDialogOpen}

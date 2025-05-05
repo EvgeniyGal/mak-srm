@@ -5,29 +5,27 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import { format, parseISO } from 'date-fns';
 import { uk } from 'date-fns/locale';
-import { useState, useEffect } from 'react'; // Import useEffect
+import { useState, useEffect } from 'react';
 
 import { Button } from "@/components/ui/button";
-import { PaymentRecord } from "../types";
-import { DeletePaymentDialog } from "./delete-payment-dialog"; // To be created
+import { PaymentRecordWithDetails } from "../types"; // Import the type with details
+import { DeletePaymentDialog } from "./delete-payment-dialog";
 
 // Client-side component to render the formatted amount safely
 function FormattedAmount({ amountValue }: { amountValue: number }) {
     const [formattedAmount, setFormattedAmount] = useState<string | null>(null);
 
     useEffect(() => {
-        // Format amount only on the client after hydration
         const formatted = new Intl.NumberFormat("uk-UA", {
             style: "currency",
             currency: "UAH",
-            minimumFractionDigits: 0, // Omit kopecks if zero
+            minimumFractionDigits: 0,
             maximumFractionDigits: 2,
         }).format(amountValue);
         setFormattedAmount(formatted);
-    }, [amountValue]); // Re-run effect if amountValue changes
+    }, [amountValue]);
 
     if (formattedAmount === null) {
-        // Render a placeholder or nothing while loading on the client
         return <div className="text-right font-medium pr-4 text-muted-foreground italic">...</div>;
     }
 
@@ -35,24 +33,19 @@ function FormattedAmount({ amountValue }: { amountValue: number }) {
 }
 
 
-export const columns: ColumnDef<PaymentRecord>[] = [
+export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type with details
   {
     accessorKey: "paymentDate",
     header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Дата платежу
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Дата платежу <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => {
         const dateString = row.getValue("paymentDate");
         if (typeof dateString !== 'string') return null;
         try {
-            // Assuming dateString is 'YYYY-MM-DD'
-            const date = parseISO(dateString + 'T00:00:00Z'); // Parse as UTC date part
+            const date = parseISO(dateString + 'T00:00:00Z');
             return <div className="pl-4">{format(date, "PPP", { locale: uk })}</div>;
         } catch (e) {
             console.error("Error parsing payment date:", dateString, e);
@@ -60,17 +53,13 @@ export const columns: ColumnDef<PaymentRecord>[] = [
         }
     },
     sortingFn: 'datetime',
-    filterFn: 'equalsString', // Enable exact string matching for date filter
+    filterFn: 'equalsString',
   },
   {
-    accessorKey: "childName",
+    accessorKey: "childName", // Use fetched childName
     header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Дитина / Батько
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Дитина / Батько <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => (
@@ -83,20 +72,16 @@ export const columns: ColumnDef<PaymentRecord>[] = [
     ),
   },
   {
-    accessorKey: "className",
+    accessorKey: "className", // Use fetched className
     header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Заняття
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+        Заняття <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
      cell: ({ row }) => <div className="pl-4">{row.getValue("className")}</div>,
   },
    {
-    accessorKey: "classId", // Hidden column for filtering by class ID
+    accessorKey: "classId", // Still needed for filtering
     header: undefined,
     cell: undefined,
     enableHiding: true,
@@ -106,43 +91,36 @@ export const columns: ColumnDef<PaymentRecord>[] = [
   {
     accessorKey: "amount",
     header: ({ column }) => (
-        <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-            className="justify-end w-full" // Align header text right
-        >
-            Сума, грн.
-            <ArrowUpDown className="ml-2 h-4 w-4" />
+        <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="justify-end w-full">
+            Сума, грн. <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
     ),
      cell: ({ row }) => {
         const amount = parseFloat(row.getValue("amount"));
-        // Render the client-side component for safe formatting
         return <FormattedAmount amountValue={amount} />;
      },
-     sortingFn: 'alphanumeric', // Correct sorting for numbers
+     sortingFn: 'alphanumeric',
   },
   {
     id: "actions",
     cell: function Cell({ row }) {
-      const record = row.original;
+      const record = row.original; // This is now PaymentRecordWithDetails
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
       return (
         <>
           <Button
-            variant="ghost"
-            size="icon"
+            variant="ghost" size="icon"
             className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={() => setIsDeleteDialogOpen(true)}
             aria-label="Видалити платіж"
           >
              <Trash2 className="h-4 w-4" />
           </Button>
-          <DeletePaymentDialog // To be created
+          <DeletePaymentDialog
             recordId={record.id}
-            paymentDate={record.paymentDate}
-            childName={record.childName}
+            paymentDate={record.paymentDate} // Pass date string
+            childName={record.childName} // Pass names from detailed record
             className={record.className}
             amount={record.amount}
             isOpen={isDeleteDialogOpen}

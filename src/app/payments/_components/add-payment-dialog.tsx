@@ -31,18 +31,24 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input"; // For Amount
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { addPaymentFormSchema, type AddPaymentFormInput } from "@/lib/validators";
-import type { Class, ClassChildReference } from "@/app/classes/types";
-import type { Client } from "@/app/clients/types";
+import { addPaymentFormSchema, type AddPaymentFormInput, ClassChildReferenceInput } from "@/lib/validators"; // Import ref schema
+import type { Class } from "@/app/classes/types";
+import type { Client, Child } from "@/app/clients/types";
 import { Loading } from "@/components/ui/loading";
 
-interface ClassOption extends Pick<Class, 'id' | 'title' | 'children'> {}
+// Interface for class options, containing child references (IDs only)
+interface ClassOption extends Pick<Class, 'id' | 'title'> {
+    children: ClassChildReferenceInput[]; // Store only child references (IDs)
+}
 
-// Interface combining child ref with potential client info
-interface ChildWithClientInfo extends ClassChildReference {
+// Interface combining child ID reference with fetched client/child info for display
+interface ChildDisplayInfo {
+    childId: string;
+    childFirstName?: string;
+    clientId: string;
     clientFirstName?: string;
     clientLastName?: string;
 }
@@ -51,10 +57,10 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [selectedClassChildren, setSelectedClassChildren] = useState<ChildWithClientInfo[]>([]);
+  const [selectedClassChildrenDisplay, setSelectedClassChildrenDisplay] = useState<ChildDisplayInfo[]>([]); // Display info
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
-  const [isLoadingChildren, setIsLoadingChildren] = useState(false);
-  const [clientsCache, setClientsCache] = useState<Map<string, Pick<Client, 'firstName' | 'lastName'>>>(new Map());
+  const [isLoadingChildrenDetails, setIsLoadingChildrenDetails] = useState(false);
+  const [clientsCache, setClientsCache] = useState<Map<string, Client>>(new Map()); // Cache full client objects
   const { toast } = useToast();
   const isDbAvailable = !!db;
 
@@ -64,7 +70,7 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
       paymentDate: initialDate || new Date(),
       classId: "",
       childId: "",
-      amount: undefined, // Use undefined for number input initially
+      amount: undefined,
     },
   });
 
@@ -79,11 +85,18 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
       try {
         const classesCol = collection(db, 'classes');
         const classesSnapshot = await getDocs(query(classesCol, orderBy('title')));
-        const classOptions: ClassOption[] = classesSnapshot.docs.map(doc => ({
-          id: doc.id,
-          title: doc.data().title,
-          children: doc.data().children || [],
-        }));
+         const classOptions: ClassOption[] = classesSnapshot.docs.map(docSnap => {
+           const data = docSnap.data() as Class; // Fetch full class data initially
+           return {
+             id: docSnap.id,
+             title: data.title,
+             // Map full children references to store only IDs in ClassOption
+             children: (data.children || []).map(ref => ({
+                childId: ref.childId,
+                clientId: ref.clientId,
+             })),
+           };
+        });
         setClasses(classOptions);
       } catch (error) {
         console.error("Не вдалося завантажити список занять:", error);
@@ -95,11 +108,11 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
     fetchClasses();
   }, [isOpen, isDbAvailable, toast]);
 
-   // Function to fetch client names and update cache
-   const fetchAndCacheClientNames = useCallback(async (clientIds: string[]) => {
+   // Function to fetch client data and update cache
+   const fetchAndCacheClientData = useCallback(async (clientIds: string[]) => {
     if (!db) return new Map();
     const newClientsCache = new Map(clientsCache);
-    const idsToFetch = clientIds.filter(id => !newClientsCache.has(id));
+    const idsToFetch = [...new Set(clientIds)].filter(id => !newClientsCache.has(id)); // Unique IDs to fetch
 
     if (idsToFetch.length === 0) return newClientsCache;
 
@@ -110,62 +123,65 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
       clientDocs.forEach((clientDoc) => {
         if (clientDoc.exists()) {
           const clientData = clientDoc.data() as Client;
-          newClientsCache.set(clientDoc.id, { firstName: clientData.firstName, lastName: clientData.lastName });
+          newClientsCache.set(clientDoc.id, { id: clientDoc.id, ...clientData });
         }
       });
       setClientsCache(newClientsCache);
       return newClientsCache;
     } catch (error) {
-      console.error("Не вдалося завантажити імена клієнтів:", error);
-      toast({ title: "Помилка", description: "Не вдалося завантажити імена батьків.", variant: "destructive" });
+      console.error("Не вдалося завантажити дані клієнтів:", error);
+      toast({ title: "Помилка", description: "Не вдалося завантажити дані батьків.", variant: "destructive" });
       return newClientsCache;
     }
   }, [db, toast, clientsCache]);
 
-   // Fetch children for the selected class
+   // Fetch children details for the selected class
    useEffect(() => {
-    async function updateChildren() {
+    async function updateChildrenDetails() {
       if (!selectedClassId || !db) {
-        setSelectedClassChildren([]);
-        form.setValue('childId', ''); // Reset child selection
+        setSelectedClassChildrenDisplay([]);
+        form.setValue('childId', '');
         return;
       }
 
-      setIsLoadingChildren(true);
+      setIsLoadingChildrenDetails(true);
       const selectedClass = classes.find(c => c.id === selectedClassId);
-      const childrenRefs = selectedClass?.children || [];
+      const childrenRefs = selectedClass?.children || []; // These are ClassChildReferenceInput (IDs only)
 
       if (childrenRefs.length === 0) {
-           setSelectedClassChildren([]);
-           setIsLoadingChildren(false);
+           setSelectedClassChildrenDisplay([]);
+           setIsLoadingChildrenDetails(false);
            form.setValue('childId', '');
            return;
       }
 
       const clientIds = childrenRefs.map(child => child.clientId);
-      const updatedClientsCache = await fetchAndCacheClientNames(clientIds);
+      const updatedClientsCache = await fetchAndCacheClientData(clientIds);
 
-      const childrenWithClientInfo: ChildWithClientInfo[] = childrenRefs.map(childRef => {
+      const childrenWithDisplayInfo: ChildDisplayInfo[] = childrenRefs.map(childRef => {
            const clientInfo = updatedClientsCache.get(childRef.clientId);
+           const childData = clientInfo?.children?.find(c => c.id === childRef.childId);
            return {
-               ...childRef,
+               childId: childRef.childId,
+               childFirstName: childData?.firstName,
+               clientId: childRef.clientId,
                clientFirstName: clientInfo?.firstName,
                clientLastName: clientInfo?.lastName,
            };
        });
 
-       setSelectedClassChildren(childrenWithClientInfo);
-       setIsLoadingChildren(false);
-       // Don't reset childId here, let user choose
+       setSelectedClassChildrenDisplay(childrenWithDisplayInfo);
+       setIsLoadingChildrenDetails(false);
+       // Don't reset childId here
     }
 
-    updateChildren();
-  }, [selectedClassId, classes, isDbAvailable, form, fetchAndCacheClientNames]); // Removed toast as it's handled in fetch function
+    updateChildrenDetails();
+  }, [selectedClassId, classes, isDbAvailable, form, fetchAndCacheClientData]);
 
 
   async function onSubmit(values: AddPaymentFormInput) {
     setIsSubmitting(true);
-    console.log("Submitting payment:", values);
+    console.log("Submitting payment (IDs):", values);
 
     if (!db) {
       toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
@@ -173,11 +189,11 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
       return;
     }
 
-    const selectedClass = classes.find(c => c.id === values.classId);
-    const selectedChild = selectedClassChildren.find(c => c.id === values.childId);
+    const selectedChildDisplay = selectedClassChildrenDisplay.find(c => c.childId === values.childId);
+    const selectedClass = classes.find(c => c.id === values.classId); // Fetch class title for toast
 
-    if (!selectedClass || !selectedChild) {
-      toast({ title: "Помилка", description: "Обране заняття або дитина не знайдені.", variant: "destructive" });
+    if (!selectedChildDisplay || !selectedClass) {
+      toast({ title: "Помилка", description: "Не вдалося знайти дані дитини або заняття.", variant: "destructive" });
       setIsSubmitting(false);
       return;
     }
@@ -186,30 +202,28 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
     const paymentsCol = collection(db, 'payments');
 
     try {
+        // Store only necessary IDs and the amount/date
         const newPaymentData = {
             paymentDate: paymentDateString,
             classId: values.classId,
-            className: selectedClass.title,
             childId: values.childId,
-            childName: selectedChild.firstName,
-            clientId: selectedChild.clientId,
-            clientFirstName: selectedChild.clientFirstName || 'Н/Д',
-            clientLastName: selectedChild.clientLastName || '',
+            clientId: selectedChildDisplay.clientId, // Get clientId from fetched display data
             amount: values.amount,
             recordedAt: Timestamp.now(),
         };
 
         await addDoc(paymentsCol, newPaymentData);
-        console.log("Payment added successfully.");
+        console.log("Payment added successfully (Firestore).");
 
         setIsOpen(false);
-        form.reset(); // Reset form after successful submission
+        form.reset();
         toast({
             title: "Платіж збережено",
-            description: `Платіж на суму ${values.amount} грн для ${selectedChild.firstName} за заняття "${selectedClass.title}" збережено.`,
+            // Use fetched names for the toast message
+            description: `Платіж на суму ${values.amount} грн для ${selectedChildDisplay.childFirstName || 'дитини'} за заняття "${selectedClass.title}" збережено.`,
             variant: "default",
         });
-         window.location.reload(); // Simple refresh
+         window.location.reload();
 
     } catch (error) {
         console.error("Не вдалося зберегти платіж:", error);
@@ -252,28 +266,17 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                         <FormControl>
                           <Button
                             variant={"outline"}
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
+                            className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
                           >
-                            {field.value ? (
-                              format(field.value, "PPP", { locale: uk })
-                            ) : (
-                              <span>Оберіть дату</span>
-                            )}
+                            {field.value ? format(field.value, "PPP", { locale: uk }) : <span>Оберіть дату</span>}
                             <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                           </Button>
                         </FormControl>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0" align="start">
                         <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={(date) => date && field.onChange(date)}
-                          initialFocus
-                          locale={uk}
-                          disabled={(date) => date > new Date()}
+                          mode="single" selected={field.value} onSelect={(date) => date && field.onChange(date)}
+                          initialFocus locale={uk} disabled={(date) => date > new Date()}
                         />
                       </PopoverContent>
                     </Popover>
@@ -315,23 +318,24 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                     <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={isLoadingChildren || !selectedClassId || selectedClassChildren.length === 0}
+                        disabled={isLoadingChildrenDetails || !selectedClassId || selectedClassChildrenDisplay.length === 0}
                     >
                       <FormControl>
                         <SelectTrigger>
                             <UserRound className="mr-2 h-4 w-4 text-muted-foreground"/>
                           <SelectValue placeholder={
-                              isLoadingChildren ? "Завантаження..." :
+                              isLoadingChildrenDetails ? "Завантаження..." :
                               !selectedClassId ? "Спочатку оберіть заняття" :
-                              selectedClassChildren.length === 0 ? "У цьому класі немає дітей" :
+                              selectedClassChildrenDisplay.length === 0 ? "У цьому класі немає дітей" :
                               "Оберіть дитину"
                           } />
                         </SelectTrigger>
                       </FormControl>
                        <SelectContent>
-                          {selectedClassChildren.map(child => (
-                             <SelectItem key={child.id} value={child.id}>
-                               {child.firstName} ({child.clientFirstName} {child.clientLastName})
+                          {/* Use selectedClassChildrenDisplay for options */}
+                          {selectedClassChildrenDisplay.map(child => (
+                             <SelectItem key={child.childId} value={child.childId}>
+                               {child.childFirstName || 'Невідома дитина'} ({child.clientFirstName} {child.clientLastName})
                              </SelectItem>
                           ))}
                        </SelectContent>
@@ -349,14 +353,10 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                       <FormLabel>Сума, грн.</FormLabel>
                       <FormControl>
                           <Input
-                            type="number"
-                            min="0"
-                            step="0.01" // Allow for kopecks if needed
-                            placeholder="100"
+                            type="number" min="0" step="0.01" placeholder="100"
                             {...field}
-                            // Ensure value is handled correctly (convert potentially empty string to undefined)
                             onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                            value={field.value ?? ''} // Display empty string if undefined/null
+                            value={field.value ?? ''}
                          />
                       </FormControl>
                       <FormMessage />
@@ -369,14 +369,8 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
                   Скасувати
                 </Button>
-                <Button type="submit" disabled={isSubmitting || isLoadingClasses || isLoadingChildren || !form.formState.isValid}>
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
-                    </>
-                  ) : (
-                    "Зберегти платіж"
-                  )}
+                <Button type="submit" disabled={isSubmitting || isLoadingClasses || isLoadingChildrenDetails || !form.formState.isValid}>
+                  {isSubmitting ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...</>) : ("Зберегти платіж")}
                 </Button>
               </DialogFooter>
             </form>

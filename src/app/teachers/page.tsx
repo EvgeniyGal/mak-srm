@@ -12,18 +12,20 @@ import { db } from '@/lib/firebase/config';
 import { TeachersDataTable } from './_components/teachers-data-table';
 import { columns } from './_components/columns';
 import { AddTeacherDialog } from './_components/add-teacher-dialog';
-import type { Teacher, TeacherClassReference } from './types';
+import type { Teacher } from './types'; // Import base Teacher type
+import { TeacherClassReferenceInput } from '@/lib/validators'; // Import reference input type
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, UserCog } from 'lucide-react'; // Changed icon
+import { AlertTriangle, UserCog } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Викладачі - МАК клуб", // Changed title
+  title: "Викладачі - МАК клуб",
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
 const formatTimestamp = (value: Timestamp | Date | string | undefined | null): string | undefined => {
+    // ... (keep existing formatTimestamp function)
     if (!value) return undefined;
     try {
       if (value instanceof Timestamp) {
@@ -43,14 +45,15 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
     }
 };
 
-// Helper to process assigned classes references array
-const processAssignedClasses = (assignedClassesData: any[] | undefined): TeacherClassReference[] => {
+// Helper to process assigned classes references array - Store only class IDs
+const processAssignedClasses = (assignedClassesData: any[] | undefined): TeacherClassReferenceInput[] => {
     if (!assignedClassesData || !Array.isArray(assignedClassesData)) {
         return [];
     }
+    // Map to the reference input type (classId only)
     return assignedClassesData.map((classRef: any) => ({
-        id: classRef.id || '',
-        title: classRef.title || 'N/A',
+        classId: classRef.classId || '', // Ensure classId exists
+        // title: classRef.title || 'N/A', // Remove title
     }));
 };
 
@@ -60,8 +63,8 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
         return { data: [], error: "Не вдалося підключитися до бази даних." };
     }
     try {
-        const teachersCol = collection(db, 'teachers'); // Changed collection name
-        const q = query(teachersCol, orderBy('lastName', 'asc')); // Sort by last name
+        const teachersCol = collection(db, 'teachers');
+        const q = query(teachersCol, orderBy('lastName', 'asc'));
         const teachersSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
         const teachersList = teachersSnapshot.docs.map(doc => {
@@ -69,18 +72,20 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
 
             const createdAtString = formatTimestamp(data.createdAt);
             const updatedAtString = formatTimestamp(data.updatedAt);
+            // Process assignedClasses to store only IDs
             const assignedClassesArray = processAssignedClasses(data.assignedClasses);
 
+            // Construct the Teacher object with only IDs for references
             return {
                 id: doc.id,
                 firstName: data.firstName || 'N/A',
                 lastName: data.lastName || 'N/A',
                 phone: data.phone || '',
                 email: data.email || '',
-                assignedClasses: assignedClassesArray,
+                assignedClasses: assignedClassesArray, // Array of TeacherClassReferenceInput
                 createdAt: createdAtString,
                 updatedAt: updatedAtString,
-            } satisfies Teacher;
+            } satisfies Teacher; // Use satisfies with the correct Teacher type definition
         });
         return { data: teachersList, error: null };
     } catch (error: any) {

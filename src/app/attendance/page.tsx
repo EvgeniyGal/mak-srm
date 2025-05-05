@@ -8,15 +8,17 @@ import {
   QuerySnapshot,
   DocumentData,
   getDoc,
-  doc
+  doc,
+  where,
+  QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { AttendanceDataTable } from './_components/attendance-data-table';
 import { columns } from './_components/columns';
 import { AddAttendanceDialog } from './_components/add-attendance-dialog';
-import type { AttendanceRecord } from './types';
+import type { AttendanceRecord, AttendanceRecordWithDetails } from './types';
 import type { Class } from '@/app/classes/types';
-import type { Client } from '@/app/clients/types'; // Import Client type
+import type { Client, Child } from '@/app/clients/types'; // Import Client type
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, UserCheck } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
@@ -36,87 +38,113 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
       } else if (value instanceof Date) {
         return value.toISOString();
       } else if (typeof value === 'string') {
-        // Attempt to parse string dates (e.g., from previous serialization)
         const date = new Date(value);
         if (!isNaN(date.getTime())) {
           return date.toISOString();
         }
       }
-      return undefined; // Return undefined if conversion fails or type is unexpected
+      return undefined;
     } catch (e) {
       console.error("Error converting timestamp/date:", e);
       return undefined;
     }
 };
 
-async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error: string | null }> {
+// Helper to fetch multiple documents efficiently
+async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise<Map<string, T>> {
+    const dataMap = new Map<string, T>();
+    if (!db || ids.length === 0) return dataMap;
+
+    // Firestore 'in' query limit is 30 items per query as of latest docs
+    const chunkSize = 30;
+    for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunkIds = ids.slice(i, i + chunkSize);
+        if (chunkIds.length > 0) {
+            const q = query(collection(db, collectionName), where('__name__', 'in', chunkIds));
+            try {
+                const snapshot = await getDocs(q);
+                snapshot.forEach(doc => {
+                    dataMap.set(doc.id, { id: doc.id, ...doc.data() } as T);
+                });
+            } catch (error) {
+                console.error(`Error fetching ${collectionName} chunk:`, error);
+                // Handle error as needed, maybe return partial map or throw
+            }
+        }
+    }
+    return dataMap;
+}
+
+
+async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetails[], error: string | null }> {
     if (!db) {
         console.error("Firestore database instance is not available in getAttendanceRecords.");
         return { data: [], error: "Не вдалося підключитися до бази даних." };
     }
     try {
-        // Fetch all clients first to avoid multiple reads inside the loop
-        const clientsMap = new Map<string, Pick<Client, 'firstName' | 'lastName'>>();
-        const clientsCol = collection(db, 'clients');
-        const clientsSnapshot = await getDocs(clientsCol);
-        clientsSnapshot.forEach(doc => {
-            const data = doc.data() as Client;
-            clientsMap.set(doc.id, { firstName: data.firstName, lastName: data.lastName });
-        });
-
-
         const attendanceCol = collection(db, 'attendance');
-        const q = query(attendanceCol, orderBy('date', 'desc'));
+        const q = query(attendanceCol, orderBy('date', 'desc'), orderBy('recordedAt', 'desc')); // Added recordedAt for consistent ordering
         const attendanceSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
-        const attendanceList = attendanceSnapshot.docs.map(doc => {
-            const data = doc.data();
+        const rawAttendanceRecords = attendanceSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as AttendanceRecord));
 
-            let dateString = data.date;
-             if (data.date instanceof Timestamp) {
-                 dateString = format(data.date.toDate(), 'yyyy-MM-dd');
-            } else if (data.date instanceof Date) {
-                 dateString = format(data.date, 'yyyy-MM-dd');
-            } else if (typeof data.date === 'string' && data.date.includes('T')) {
-                 try {
-                     dateString = format(new Date(data.date), 'yyyy-MM-dd');
-                 } catch {
-                     dateString = 'Invalid Date';
-                 }
+        // --- Batch fetch related data ---
+        const clientIds = [...new Set(rawAttendanceRecords.map(r => r.clientId))];
+        const classIds = [...new Set(rawAttendanceRecords.map(r => r.classId))];
+        // We need client data to find the specific child name within the client's children array
+        const childIds = [...new Set(rawAttendanceRecords.map(r => r.childId))]; // Keep childIds for potential direct lookup if needed, though name is in Client
+
+        const clientsMap = await fetchDocsByIds<Client>('clients', clientIds);
+        const classesMap = await fetchDocsByIds<Class>('classes', classIds);
+        // No separate 'children' collection, names are in the Client doc
+
+        // --- Combine data ---
+        const attendanceListWithDetails: AttendanceRecordWithDetails[] = rawAttendanceRecords.map(record => {
+            const client = clientsMap.get(record.clientId);
+            const classInfo = classesMap.get(record.classId);
+
+             // Find the specific child within the client's children array
+            const child = client?.children?.find(c => c.id === record.childId);
+
+            let dateString = record.date;
+             if (record.date instanceof Timestamp) {
+                 dateString = format(record.date.toDate(), 'yyyy-MM-dd');
+            } else if (record.date instanceof Date) {
+                 dateString = format(record.date, 'yyyy-MM-dd');
+            } else if (typeof record.date === 'string' && record.date.includes('T')) {
+                 try { dateString = format(new Date(record.date), 'yyyy-MM-dd'); } catch { dateString = 'Invalid Date'; }
             } else if (typeof dateString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
-                 console.warn(`Invalid date format found for record ${doc.id}:`, data.date);
+                 console.warn(`Invalid date format for record ${record.id}:`, record.date);
                  dateString = 'Invalid Date';
             }
 
-            const recordedAtString = formatTimestamp(data.recordedAt);
-
-            // Get client names from the map
-            const clientInfo = clientsMap.get(data.clientId) || { firstName: 'Н/Д', lastName: '' };
+            const recordedAtString = formatTimestamp(record.recordedAt);
 
             return {
-                id: doc.id,
+                id: record.id,
                 date: dateString,
-                classId: data.classId || 'N/A',
-                className: data.className || 'N/A',
-                childId: data.childId || 'N/A',
-                childName: data.childName || 'N/A',
-                clientId: data.clientId || 'N/A',
-                clientFirstName: clientInfo.firstName, // Add client first name
-                clientLastName: clientInfo.lastName, // Add client last name
+                classId: record.classId,
+                className: classInfo?.title || 'Невідоме заняття',
+                childId: record.childId,
+                childName: child?.firstName || 'Невідома дитина', // Get name from client's children array
+                clientId: record.clientId,
+                clientFirstName: client?.firstName || 'Невідомий',
+                clientLastName: client?.lastName || 'Клієнт',
                 recordedAt: recordedAtString,
-            } satisfies AttendanceRecord;
+            };
         });
-        return { data: attendanceList, error: null };
+
+        return { data: attendanceListWithDetails, error: null };
     } catch (error: any) {
         console.error("Error fetching attendance records:", error);
-         if (error.code === 'permission-denied') {
+         if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: [], error: "Немає дозволу на читання даних відвідуваності." };
         }
-        if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
-        }
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Будь ласка, створіть індекс у консолі Firebase (посилання може бути у консолі помилок)." };
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
         }
         return { data: [], error: "Не вдалося завантажити дані відвідуваності. Спробуйте оновити сторінку." };
     }

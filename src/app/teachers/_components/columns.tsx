@@ -3,7 +3,9 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, BookCheck } from "lucide-react";
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react'; // Import hooks
+import { doc, getDoc } from "firebase/firestore"; // Import getDoc
+import { db } from "@/lib/firebase/config"; // Import db
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,25 +18,71 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Skeleton } from "@/components/ui/skeleton"; // Import Skeleton
 
-import { Teacher, TeacherClassReference } from "../types";
+import type { Teacher } from "../types"; // Import base Teacher type
+import { TeacherClassReferenceInput } from "@/lib/validators"; // Import reference input type
+import type { Class } from "@/app/classes/types"; // Import Class type
+
 import { DeleteTeacherDialog } from "./delete-teacher-dialog";
 import { EditTeacherDialog } from "./edit-teacher-dialog";
 import { ManageTeacherClassesDialog } from "./manage-teacher-classes-dialog";
 
-// Helper component for the Assigned Classes cell
+// Helper component for the Assigned Classes cell - Fetches titles
 const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
   const teacher = row.original;
-  const assignedClasses = teacher.assignedClasses || [];
+  const assignedClassRefs = teacher.assignedClasses || []; // Array of TeacherClassReferenceInput (IDs only)
   const [isManageClassesOpen, setIsManageClassesOpen] = useState(false);
+  const [classDetails, setClassDetails] = useState<{ title: string; id: string }[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Fetch class titles based on references
+  const fetchClassDetails = useCallback(async () => {
+    if (!db || assignedClassRefs.length === 0) {
+      setClassDetails([]);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    const details: { title: string; id: string }[] = [];
+
+    try {
+      const classPromises = assignedClassRefs.map(ref => getDoc(doc(db, 'classes', ref.classId)));
+      const classDocs = await Promise.all(classPromises);
+
+      classDocs.forEach((classDoc, index) => {
+        if (classDoc.exists()) {
+          const classData = classDoc.data() as Class;
+          details.push({ title: classData.title, id: classDoc.id });
+        } else {
+          details.push({ title: 'Невідомо', id: assignedClassRefs[index].classId }); // Handle case where class not found
+        }
+      });
+      setClassDetails(details);
+    } catch (err) {
+      console.error("Error fetching assigned class details:", err);
+      setError("Помилка завантаження занять");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [assignedClassRefs]); // Depend only on the refs
+
+  useEffect(() => {
+    fetchClassDetails();
+  }, [fetchClassDetails]); // Run fetch on mount
 
   return (
     <TooltipProvider delayDuration={100}>
       <div className="flex flex-col space-y-1 items-start max-w-xs">
-        {assignedClasses.length > 0 ? (
-          assignedClasses.map((classRef) => (
-            <Badge key={classRef.id} variant="secondary" className="whitespace-nowrap truncate" title={classRef.title}>
-              {classRef.title}
+         {isLoading ? (
+             <Skeleton className="h-4 w-3/4 mb-1"/> // Show skeleton while loading
+         ) : error ? (
+             <span className="text-xs text-destructive">{error}</span>
+         ) : classDetails.length > 0 ? (
+          classDetails.map((classDetail) => (
+            <Badge key={classDetail.id} variant="secondary" className="whitespace-nowrap truncate" title={classDetail.title}>
+              {classDetail.title}
             </Badge>
           ))
         ) : (
@@ -58,12 +106,14 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
         </Tooltip>
 
         {/* Render Dialog */}
-        <ManageTeacherClassesDialog
-           teacherId={teacher.id}
-           currentAssignedClasses={assignedClasses}
-           isOpen={isManageClassesOpen}
-           onOpenChange={setIsManageClassesOpen}
-         />
+        {isManageClassesOpen && (
+            <ManageTeacherClassesDialog
+               teacherId={teacher.id}
+               currentAssignedClasses={assignedClassRefs} // Pass refs (IDs only)
+               isOpen={isManageClassesOpen}
+               onOpenChange={setIsManageClassesOpen}
+            />
+        )}
       </div>
     </TooltipProvider>
   );
@@ -110,9 +160,9 @@ export const columns: ColumnDef<Teacher>[] = [
      enableSorting: true,
   },
   {
-    accessorKey: "assignedClasses",
+    accessorKey: "assignedClasses", // Access the array of reference objects
     header: "Призначені заняття",
-    cell: AssignedClassesCell,
+    cell: AssignedClassesCell, // Use the cell component that fetches details
     enableSorting: false,
   },
   {
@@ -146,17 +196,21 @@ export const columns: ColumnDef<Teacher>[] = [
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <EditTeacherDialog
-             teacher={teacher}
-             isOpen={isEditDialogOpen}
-             onOpenChange={setIsEditDialogOpen}
-           />
-          <DeleteTeacherDialog
-            teacherId={teacher.id}
-            teacherName={`${teacher.firstName} ${teacher.lastName}`}
-            isOpen={isDeleteDialogOpen}
-            onOpenChange={setIsDeleteDialogOpen}
-          />
+           {isEditDialogOpen && teacher && (
+                <EditTeacherDialog
+                    teacher={teacher}
+                    isOpen={isEditDialogOpen}
+                    onOpenChange={setIsEditDialogOpen}
+                />
+           )}
+           {isDeleteDialogOpen && teacher && (
+                <DeleteTeacherDialog
+                    teacherId={teacher.id}
+                    teacherName={`${teacher.firstName} ${teacher.lastName}`}
+                    isOpen={isDeleteDialogOpen}
+                    onOpenChange={setIsDeleteDialogOpen}
+                />
+            )}
         </>
       );
     },

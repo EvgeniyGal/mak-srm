@@ -18,22 +18,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import type { ClassChildReference } from "../types";
+import type { ClassChildReferenceInput } from "@/lib/validators"; // Import the reference input type
 import type { Client, Child } from "@/app/clients/types"; // Import client and child types
 import { Badge } from "@/components/ui/badge";
 import { Loading } from "@/components/ui/loading";
+import { cn } from "@/lib/utils"; // Import cn utility
 
 interface ManageClassChildrenDialogProps {
   classId: string;
-  currentChildrenRefs: ClassChildReference[];
+  currentChildrenRefs: ClassChildReferenceInput[]; // Expecting refs with IDs only
   capacity: number;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+// Interface for potential children to add, including client name for display
 interface PotentialChild extends Child {
     clientId: string;
-    clientName: string; // Parent's name for display
+    clientName: string;
 }
 
 export function ManageClassChildrenDialog({
@@ -49,8 +51,9 @@ export function ManageClassChildrenDialog({
   const [searchTerm, setSearchTerm] = useState("");
   const [potentialChildren, setPotentialChildren] = useState<PotentialChild[]>([]);
   const [isLoadingChildren, setIsLoadingChildren] = useState(false);
-  const [selectedChildrenIds, setSelectedChildrenIds] = useState<Set<string>>(
-    new Set(currentChildrenRefs.map(ref => ref.id)) // Initialize with current children
+  // State now stores selected child IDs and their corresponding client IDs
+  const [selectedChildrenRefs, setSelectedChildrenRefs] = useState<Map<string, string>>(
+     new Map(currentChildrenRefs.map(ref => [ref.childId, ref.clientId])) // Initialize Map<childId, clientId>
   );
 
   // Fetch all children from all clients when the dialog opens
@@ -58,8 +61,9 @@ export function ManageClassChildrenDialog({
     async function fetchAllChildren() {
       if (!isOpen || !db) return;
       setIsLoadingChildren(true);
-      setPotentialChildren([]); // Clear previous results
-      setSelectedChildrenIds(new Set(currentChildrenRefs.map(ref => ref.id))); // Reset selection
+      setPotentialChildren([]);
+      // Reset selection based on incoming refs
+      setSelectedChildrenRefs(new Map(currentChildrenRefs.map(ref => [ref.childId, ref.clientId])));
 
       try {
         const clientsCol = collection(db, 'clients');
@@ -73,29 +77,26 @@ export function ManageClassChildrenDialog({
 
           if (clientData.children && Array.isArray(clientData.children)) {
             clientData.children.forEach(child => {
-              allPotentialChildren.push({
-                ...child, // Spread child data (id, firstName, dob, comment)
-                clientId: clientId,
-                clientName: clientName,
-              });
+               if (child.id) { // Ensure child has an ID
+                  allPotentialChildren.push({
+                    ...child,
+                    clientId: clientId,
+                    clientName: clientName,
+                  });
+               }
             });
           }
         });
         setPotentialChildren(allPotentialChildren);
       } catch (error) {
         console.error("Не вдалося завантажити список дітей:", error);
-        toast({
-          title: "Помилка",
-          description: "Не вдалося завантажити список дітей для додавання.",
-          variant: "destructive",
-        });
+        toast({ title: "Помилка", description: "Не вдалося завантажити список дітей.", variant: "destructive" });
       } finally {
         setIsLoadingChildren(false);
       }
     }
-
     fetchAllChildren();
-  }, [isOpen, db, toast]); // Removed currentChildrenRefs from deps to avoid re-fetch on internal selection change
+  }, [isOpen, db, toast, currentChildrenRefs]); // Re-fetch if currentChildrenRefs prop changes
 
   const filteredChildren = potentialChildren.filter(child =>
     child.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -103,26 +104,26 @@ export function ManageClassChildrenDialog({
   );
 
   const handleToggleChild = (child: PotentialChild) => {
-    const newSelectedIds = new Set(selectedChildrenIds);
-    if (newSelectedIds.has(child.id)) {
-      newSelectedIds.delete(child.id);
+    const newSelectedRefs = new Map(selectedChildrenRefs);
+    if (newSelectedRefs.has(child.id)) {
+      newSelectedRefs.delete(child.id);
     } else {
-       if (newSelectedIds.size < capacity) {
-           newSelectedIds.add(child.id);
+       if (newSelectedRefs.size < capacity) {
+           newSelectedRefs.set(child.id, child.clientId); // Store childId -> clientId mapping
        } else {
             toast({
                 title: "Досягнуто ліміту",
                 description: `Це заняття може вмістити лише ${capacity} ${capacity === 1 ? 'дитину' : 'дітей'}.`,
-                variant: "default", // Use default variant, not destructive
+                variant: "default",
             });
        }
     }
-    setSelectedChildrenIds(newSelectedIds);
+    setSelectedChildrenRefs(newSelectedRefs);
   };
 
   async function handleSaveChanges() {
      setIsUpdating(true);
-     console.log("Saving children for class:", classId);
+     console.log("Saving children refs for class:", classId);
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -131,22 +132,20 @@ export function ManageClassChildrenDialog({
         return;
      }
 
-     // Create the array of ClassChildReference objects based on selected IDs
-     const newChildrenRefs: ClassChildReference[] = potentialChildren
-         .filter(child => selectedChildrenIds.has(child.id))
-         .map(child => ({
-             id: child.id,
-             firstName: child.firstName,
-             clientId: child.clientId,
+     // Create the array of ClassChildReferenceInput objects based on selected IDs and client IDs
+     const newChildrenRefsToSave: ClassChildReferenceInput[] = Array.from(selectedChildrenRefs.entries())
+         .map(([childId, clientId]) => ({
+             childId: childId,
+             clientId: clientId,
          }));
 
      try {
         const classRef = doc(db, "classes", classId);
         await updateDoc(classRef, {
-            children: newChildrenRefs, // Overwrite the array with the new selection
+            children: newChildrenRefsToSave, // Save the array of references (IDs only)
             updatedAt: Timestamp.now(),
         });
-         console.log("Children list updated successfully for class:", classId);
+         console.log("Children refs updated successfully for class:", classId);
 
         onOpenChange(false);
         toast({ title: "Список дітей оновлено", variant: "default" });
@@ -162,11 +161,11 @@ export function ManageClassChildrenDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg"> {/* Wider dialog */}
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Керувати дітьми у занятті</DialogTitle>
           <DialogDescription>
-             Додайте або видаліть дітей. Поточна кількість: {selectedChildrenIds.size} / {capacity}.
+             Додайте або видаліть дітей. Поточна кількість: {selectedChildrenRefs.size} / {capacity}.
           </DialogDescription>
         </DialogHeader>
          {isDbAvailable ? (
@@ -186,15 +185,15 @@ export function ManageClassChildrenDialog({
                 ) : potentialChildren.length === 0 ? (
                      <p className="text-center text-muted-foreground py-4">Не знайдено дітей для додавання. Спочатку додайте клієнтів та їх дітей.</p>
                  ) : (
-                    <ScrollArea className="h-[40vh] border rounded-md p-2"> {/* Scrollable list */}
+                    <ScrollArea className="h-[40vh] border rounded-md p-2">
                         <div className="space-y-2">
                         {filteredChildren.map((child) => {
-                            const isSelected = selectedChildrenIds.has(child.id);
-                            const isDisabled = !isSelected && selectedChildrenIds.size >= capacity;
+                            const isSelected = selectedChildrenRefs.has(child.id); // Check if childId exists in the map
+                            const isDisabled = !isSelected && selectedChildrenRefs.size >= capacity;
 
                             return (
                             <div
-                                key={child.id}
+                                key={child.id} // Use child.id which is unique across clients
                                 className={cn(
                                     "flex items-center justify-between p-2 rounded-md border",
                                     isSelected && "bg-muted",
@@ -251,9 +250,4 @@ export function ManageClassChildrenDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-// Helper function (assuming cn is imported)
-function cn(...classes: (string | undefined | null | boolean)[]) {
-  return classes.filter(Boolean).join(' ');
 }

@@ -10,14 +10,15 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { ClassesDataTable } from './_components/classes-data-table'; // To be created
-import { columns } from './_components/columns'; // To be created
-import { AddClassDialog } from './_components/add-class-dialog'; // To be created
+import { ClassesDataTable } from './_components/classes-data-table';
+import { columns } from './_components/columns';
+import { AddClassDialog } from './_components/add-class-dialog';
 import type { Class, ScheduleEntry, ClassChildReference, ClassTeacherReference } from './types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, BookOpen } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
+import { ClassChildReferenceInput, ClassTeacherReferenceInput } from '@/lib/validators'; // Import reference input types
 
 export const metadata: Metadata = {
   title: "Заняття - МАК клуб",
@@ -32,13 +33,12 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
       } else if (value instanceof Date) {
         return value.toISOString();
       } else if (typeof value === 'string') {
-        // Attempt to parse string dates (e.g., from previous serialization)
         const date = new Date(value);
         if (!isNaN(date.getTime())) {
           return date.toISOString();
         }
       }
-      return undefined; // Return undefined if conversion fails or type is unexpected
+      return undefined;
     } catch (e) {
       console.error("Error converting timestamp/date:", e);
       return undefined;
@@ -53,10 +53,7 @@ const processSchedule = (scheduleData: any[] | undefined, docId: string): Schedu
   return scheduleData.map((entry: any, index: number) => {
     let id = entry.id;
     if (!id || typeof id !== 'string' || id.length === 0) {
-        // Log a warning on the server instead of generating an ID
         console.warn(`Missing or invalid schedule entry ID for class ${docId} at index ${index}. Using a placeholder.`);
-        // Use a deterministic placeholder or index-based ID for server rendering,
-        // but rely on client-side or Firestore to assign permanent IDs.
         id = `missing-id-${index}`;
     }
     return {
@@ -68,27 +65,26 @@ const processSchedule = (scheduleData: any[] | undefined, docId: string): Schedu
 };
 
 
-// Helper to process children references array
-const processChildrenReferences = (childrenData: any[] | undefined): ClassChildReference[] => {
+// Helper to process children references array - Store only IDs
+const processChildrenReferences = (childrenData: any[] | undefined): ClassChildReferenceInput[] => {
     if (!childrenData || !Array.isArray(childrenData)) {
         return [];
     }
+    // Map to the reference input type (IDs only)
     return childrenData.map((childRef: any) => ({
-        id: childRef.id || '',
-        firstName: childRef.firstName || 'N/A', // Include name if stored, otherwise might need lookup
-        clientId: childRef.clientId || '',
+        childId: childRef.childId || '', // Ensure childId exists
+        clientId: childRef.clientId || '', // Ensure clientId exists
     }));
 };
 
-// Helper to process teacher references array
-const processTeacherReferences = (teacherData: any[] | undefined): ClassTeacherReference[] => {
+// Helper to process teacher references array - Store only IDs
+const processTeacherReferences = (teacherData: any[] | undefined): ClassTeacherReferenceInput[] => {
     if (!teacherData || !Array.isArray(teacherData)) {
         return [];
     }
+    // Map to the reference input type (IDs only)
     return teacherData.map((teacherRef: any) => ({
-        id: teacherRef.id || '',
-        firstName: teacherRef.firstName || 'N/A',
-        lastName: teacherRef.lastName || '',
+        teacherId: teacherRef.teacherId || '', // Ensure teacherId exists
     }));
 };
 
@@ -105,28 +101,28 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
 
         const classesList = classesSnapshot.docs.map(doc => {
             const data = doc.data();
-            const docId = doc.id; // Get document ID for logging
+            const docId = doc.id;
 
-            // Convert timestamps
             const createdAtString = formatTimestamp(data.createdAt);
             const updatedAtString = formatTimestamp(data.updatedAt);
 
-            // Process arrays, passing docId for better logging in processSchedule
+            // Process arrays to store only reference IDs
             const scheduleArray = processSchedule(data.schedule, docId);
             const childrenRefsArray = processChildrenReferences(data.children);
-            const teacherRefsArray = processTeacherReferences(data.teachers); // Process teachers
+            const teacherRefsArray = processTeacherReferences(data.teachers);
 
+            // Construct the Class object with only IDs for references
             return {
                 id: docId,
                 title: data.title || 'N/A',
                 capacity: typeof data.capacity === 'number' ? data.capacity : 0,
                 latency: data.latency || 'N/A',
-                children: childrenRefsArray,
+                children: childrenRefsArray, // Array of ClassChildReferenceInput
                 schedule: scheduleArray,
-                teachers: teacherRefsArray, // Add teachers array
+                teachers: teacherRefsArray, // Array of ClassTeacherReferenceInput
                 createdAt: createdAtString,
                 updatedAt: updatedAtString,
-            } satisfies Class;
+            } satisfies Class; // Use satisfies with the correct Class type definition
         });
         return { data: classesList, error: null };
     } catch (error: any) {
@@ -145,10 +141,8 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
 }
 
 export default async function ClassesPage() {
-  // Fetch data within the component or ensure it's handled correctly if pre-fetched
   const { data: classes, error } = await getClasses();
   const dbConnectionFailed = !db;
-  // Check if classes is explicitly null or undefined before checking length
   const isDataEmpty = !error && (!classes || classes.length === 0);
 
    const renderContent = () => {
@@ -172,9 +166,7 @@ export default async function ClassesPage() {
                  </Alert>
              );
          }
-         // Modify condition to explicitly check if classes array exists and has items
          if (!isDataEmpty && classes && classes.length > 0) {
-            // Pass classes data to the table
             return <ClassesDataTable columns={columns} data={classes} />;
         }
         if (isDataEmpty && !error) {
@@ -186,7 +178,6 @@ export default async function ClassesPage() {
                  </Alert>
              );
         }
-         // Fallback loading state if data is still being fetched or an unexpected state occurred
          return <Loading message="Завантаження занять..."/>;
     }
 
@@ -194,7 +185,7 @@ export default async function ClassesPage() {
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Заняття</h1>
-        <AddClassDialog /> {/* To be created */}
+        <AddClassDialog />
       </div>
        {renderContent()}
     </div>
