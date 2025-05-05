@@ -80,9 +80,7 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
   return (
     <TooltipProvider delayDuration={100}>
       <div className="flex flex-col space-y-1 items-start max-w-xs">
-        <Badge variant="outline">
-          {childrenRefs.length} / {classItem.capacity}
-        </Badge>
+        {/* Removed Badge displaying capacity */}
         {childrenRefs.length > 0 ? (
            <div className="text-xs text-muted-foreground truncate">
              {childrenRefs.map(c => c.firstName).join(', ')}
@@ -104,7 +102,7 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Додати або видалити дітей для {classItem.title}</p>
+            <p>Додати або видалити дітей для {classItem.title} (Місткість: {classItem.capacity})</p>
           </TooltipContent>
         </Tooltip>
 
