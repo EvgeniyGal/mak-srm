@@ -89,7 +89,8 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     });
 
     // 4. Get Today's Attendance Records and Details
-    const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "desc"));
+    // Updated query to use ascending order to match suggested index
+    const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "asc"));
     const todayAttendanceSnapshot = await getDocs(todayAttendanceQuery);
 
     const rawAttendanceRecords = todayAttendanceSnapshot.docs.map(doc => ({
@@ -182,16 +183,19 @@ export default async function DashboardPage() {
        <>
          {/* Top Stats Cards */}
          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-           <Card> <CardHeader> <CardTitle>Всього клієнтів</CardTitle> <Users/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{clientCount}</div> </CardContent> </Card>
-           <Card> <CardHeader> <CardTitle>Всього дітей</CardTitle> <Baby/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{childCount}</div> </CardContent> </Card>
-           <Card> <CardHeader> <CardTitle>Платежі за сьогодні</CardTitle> <CreditCard/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{formattedTodaySum}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Всього клієнтів</CardTitle> <Users className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{clientCount}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Всього дітей</CardTitle> <Baby className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{childCount}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Платежі за сьогодні</CardTitle> <CreditCard className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{formattedTodaySum}</div> </CardContent> </Card>
          </div>
 
          {/* Today's Attendance Accordion */}
          <Card className="mt-4">
-            <CardHeader>
-               <CardTitle>Відвідуваність сьогодні</CardTitle>
-                <p className="text-sm text-muted-foreground"> Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                 <div className="flex-1">
+                     <CardTitle>Відвідуваність сьогодні</CardTitle>
+                     <p className="text-sm text-muted-foreground"> Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
+                 </div>
+                <UserCheck className="h-4 w-4 text-muted-foreground"/>
             </CardHeader>
             <CardContent>
                {todayTotalAttendanceCount > 0 ? (
