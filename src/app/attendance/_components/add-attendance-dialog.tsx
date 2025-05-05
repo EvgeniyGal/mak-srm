@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CalendarIcon, CheckCheck, Loader2, UserCheck } from "lucide-react";
-import { collection, getDocs, getDoc, doc, writeBatch, Timestamp, query, where } from "firebase/firestore";
+import { collection, getDocs, getDoc, doc, writeBatch, Timestamp, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { addAttendanceFormSchema, type AddAttendanceFormInput } from "@/lib/validators";
 import type { Class, ClassChildReference } from "@/app/classes/types";
 import type { AttendanceRecord } from "../types";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip
 
 interface ClassOption extends Pick<Class, 'id' | 'title' | 'children'> {}
 
@@ -88,7 +89,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
       }
     }
     fetchClasses();
-  }, [isOpen, db, toast]);
+  }, [isOpen, isDbAvailable, toast]); // Use isDbAvailable
 
   // Fetch children for the selected class and check existing attendance
   useEffect(() => {
@@ -135,7 +136,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     }
 
     updateChildrenAndAttendance();
-  }, [selectedClassId, selectedDate, classes, db, toast, form]);
+  }, [selectedClassId, selectedDate, classes, isDbAvailable, toast, form]); // Use isDbAvailable
 
 
   async function onSubmit(values: AddAttendanceFormInput) {
@@ -197,7 +198,16 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         await batch.commit();
         console.log("Attendance batch committed successfully.");
 
-        form.reset({ date: values.date, classId: values.classId, attendedChildren: values.attendedChildren }); // Persist selections
+        // Don't reset form, keep selections but update `alreadyAttended` state for immediate feedback
+        const newAlreadyAttended = new Set<string>();
+        for (const childId in values.attendedChildren) {
+            if (values.attendedChildren[childId]) {
+                newAlreadyAttended.add(childId);
+            }
+        }
+        setAlreadyAttended(newAlreadyAttended);
+
+
         setIsOpen(false); // Close dialog after saving
         toast({
             title: "Відвідуваність збережено",
@@ -320,7 +330,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                               <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3 shadow-sm">
                                 <FormControl>
                                    <Checkbox
-                                      checked={field.value}
+                                      checked={field.value ?? false} // Ensure checked is boolean
                                       onCheckedChange={field.onChange}
                                       id={`child-${child.id}`}
                                     />
@@ -376,9 +386,3 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     </Dialog>
   );
 }
-
-
-// Helper imports (ensure they exist)
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { orderBy } from "firebase/firestore"; // Make sure orderBy is imported
-```
