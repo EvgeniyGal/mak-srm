@@ -123,18 +123,19 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
     enableSorting: false,
     filterFn: 'equalsString', // Enable filtering by exact classId match
   },
-   {
-    accessorKey: "recordedAt",
-    header: "Записано",
-     cell: ({ row }) => {
-       const recordedAt = row.original.recordedAt;
-       if (!recordedAt) return <div className="text-muted-foreground italic">N/A</div>;
-       // Render the client-side component for safe date formatting
-       return <FormattedDate dateValue={recordedAt} />;
-     },
-     enableSorting: true,
-     sortingFn: 'datetime',
-  },
+  // Removed "recordedAt" column
+  // {
+  //   accessorKey: "recordedAt",
+  //   header: "Записано",
+  //    cell: ({ row }) => {
+  //      const recordedAt = row.original.recordedAt;
+  //      if (!recordedAt) return <div className="text-muted-foreground italic">N/A</div>;
+  //      // Render the client-side component for safe date formatting
+  //      return <FormattedDate dateValue={recordedAt} />;
+  //    },
+  //    enableSorting: true,
+  //    sortingFn: 'datetime',
+  // },
   {
     id: "actions",
     cell: function Cell({ row }) {
