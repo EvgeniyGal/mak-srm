@@ -114,6 +114,8 @@ export const attendanceRecordSchema = z.object({
   childId: z.string().min(1, { message: "ID дитини обов'язковий" }),
   childName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
   clientId: z.string().min(1, { message: "ID клієнта обов'язковий" }),
+  clientFirstName: z.string().optional(), // Store for convenience
+  clientLastName: z.string().optional(), // Store for convenience
   // recordedAt will be added server-side or via Timestamp.now()
 });
 
@@ -125,9 +127,39 @@ export const addAttendanceFormSchema = z.object({
   classId: z.string().min(1, { message: "Необхідно обрати заняття" }),
   // Map where keys are child IDs and values are booleans indicating attendance
   attendedChildren: z.record(z.boolean()).refine(
-    (val) => Object.values(val).some(Boolean), // Ensure at least one child is selected
-    { message: "Необхідно відмітити хоча б одну дитину" }
-  ),
+    (val) => Object.values(val).length > 0, // At least one child in the class list
+    { message: "У цьому класі немає дітей" } // Change error if needed
+  ).optional(), // Optional for cases where the list is loading/empty initially
 });
 
+
 export type AddAttendanceFormInput = z.infer<typeof addAttendanceFormSchema>;
+
+
+// --- Schemas for Payments ---
+
+// Schema for a Payment Record (as stored in Firestore)
+export const paymentRecordSchema = z.object({
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата платежу повинна бути у форматі YYYY-MM-DD" }),
+  classId: z.string().min(1, { message: "ID заняття обов'язковий" }),
+  className: z.string().min(1, { message: "Назва заняття обов'язкова" }),
+  childId: z.string().min(1, { message: "ID дитини обов'язковий" }),
+  childName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
+  clientId: z.string().min(1, { message: "ID клієнта обов'язковий" }),
+  clientFirstName: z.string().optional(),
+  clientLastName: z.string().optional(),
+  amount: z.coerce.number().positive({ message: "Сума повинна бути позитивним числом" }),
+  // recordedAt added server-side
+});
+
+export type PaymentRecordInput = z.infer<typeof paymentRecordSchema>;
+
+// Schema for the Add Payment form
+export const addPaymentFormSchema = z.object({
+  paymentDate: z.date({ required_error: "Дата платежу обов'язкова" }),
+  classId: z.string().min(1, { message: "Необхідно обрати заняття" }),
+  childId: z.string().min(1, { message: "Необхідно обрати дитину" }),
+  amount: z.coerce.number().positive({ message: "Сума повинна бути позитивним числом" }),
+});
+
+export type AddPaymentFormInput = z.infer<typeof addPaymentFormSchema>;

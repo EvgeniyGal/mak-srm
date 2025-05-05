@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookOpen, BookUser, UserCheck } from 'lucide-react'; // Import UserCheck
+import { Home, Users, BookOpen, BookUser, UserCheck, CreditCard } from 'lucide-react'; // Import CreditCard icon
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -18,7 +18,8 @@ export function ClientSidebarMenu() {
     { href: '/clients', label: 'Клієнти', icon: Users, tooltip: 'Клієнти' },
     { href: '/classes', label: 'Заняття', icon: BookOpen, tooltip: 'Заняття' },
     { href: '/teachers', label: 'Викладачі', icon: BookUser, tooltip: 'Викладачі' },
-    { href: '/attendance', label: 'Відвідуваність', icon: UserCheck, tooltip: 'Відвідуваність' }, // Added Attendance link
+    { href: '/attendance', label: 'Відвідуваність', icon: UserCheck, tooltip: 'Відвідуваність' },
+    { href: '/payments', label: 'Платежі', icon: CreditCard, tooltip: 'Платежі' }, // Added Payments link
   ];
 
   return (
