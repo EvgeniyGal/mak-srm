@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, PlusCircle } from "lucide-react";
-import { doc, updateDoc, arrayUnion, getDoc } from "firebase/firestore";
+import { doc, updateDoc, arrayUnion, getDoc, Timestamp } from "firebase/firestore"; // Import Timestamp
 import { db } from "@/lib/firebase/config";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { childSchema, type ChildInput } from "@/lib/validators"; // Use the embedded child schema
 import type { Parent } from "../types"; // Import Parent type to read existing children
+import { z } from 'zod'; // Import z
 
 
 interface AddChildDialogProps {
