@@ -14,6 +14,7 @@ import {
   getSortedRowModel,
   useReactTable,
   FilterFn,
+  Row, // Import Row type
 } from "@tanstack/react-table";
 import { Filter, CalendarDays, BookOpen, User } from "lucide-react";
 
@@ -30,20 +31,20 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AttendanceRecord } from "../types";
+import { AttendanceRecordWithDetails } from "../types"; // Use the detailed type
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import type { Class } from "@/app/classes/types"; // Import Class type
 
 interface AttendanceDataTableProps {
-  columns: ColumnDef<AttendanceRecord>[];
-  data: AttendanceRecord[];
+  columns: ColumnDef<AttendanceRecordWithDetails>[]; // Use detailed type
+  data: AttendanceRecordWithDetails[]; // Use detailed type
   availableClasses: Pick<Class, 'id' | 'title'>[]; // Pass available classes for filtering
 }
 
 // Define a custom global filter function
-const globalFilterFn: FilterFn<AttendanceRecord> = (row, columnId, filterValue) => {
+const globalFilterFn: FilterFn<AttendanceRecordWithDetails> = (row, columnId, filterValue) => { // Use detailed type
   const value = filterValue.toLowerCase();
   const childName = row.original.childName?.toLowerCase() || '';
   const className = row.original.className?.toLowerCase() || '';
@@ -92,6 +93,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
       globalFilter,
     },
     enableRowSelection: false,
+    // Grouping handled manually during render
   });
 
    // Effect to update columnFilters when dateFilter changes
@@ -115,6 +117,19 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
 
   const totalRecords = table.getFilteredRowModel().rows.length;
   const pagination = table.getState().pagination;
+
+  // Group rows by class name after filtering and sorting
+  const groupedRows: { [className: string]: Row<AttendanceRecordWithDetails>[] } = {};
+  table.getRowModel().rows.forEach(row => {
+    const className = row.original.className;
+    if (!groupedRows[className]) {
+      groupedRows[className] = [];
+    }
+    groupedRows[className].push(row);
+  });
+
+  // Sort class names alphabetically for consistent group order
+  const sortedClassNames = Object.keys(groupedRows).sort((a, b) => a.localeCompare(b));
 
   return (
     <div className="w-full">
@@ -196,15 +211,26 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
-                      {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id}>
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </TableCell>
-                      ))}
-                  </TableRow>
+            {totalRecords > 0 ? (
+              sortedClassNames.map(className => (
+                 <React.Fragment key={className}>
+                   {/* Group Header Row */}
+                   <TableRow className="bg-muted/50 hover:bg-muted/60">
+                     <TableCell colSpan={columns.length} className="font-semibold p-2">
+                       {className}
+                     </TableCell>
+                   </TableRow>
+                   {/* Rows within the group */}
+                   {groupedRows[className].map((row) => (
+                      <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
+                         {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </TableCell>
+                         ))}
+                      </TableRow>
+                   ))}
+                 </React.Fragment>
               ))
             ) : (
               <TableRow>
