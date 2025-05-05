@@ -1,18 +1,19 @@
-import { collection, getDocs, getCountFromServer, query, orderBy, limit, Timestamp } from "firebase/firestore";
+import { collection, getDocs, getCountFromServer, query, orderBy, limit, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Baby, Activity, AlertTriangle } from "lucide-react";
+import { Users, Baby, CreditCard, AlertTriangle } from "lucide-react"; // Changed Activity to CreditCard
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
-import type { Client } from "./clients/types"; // Import Client type (changed from Parent)
-import { formatDistanceToNow } from 'date-fns';
+import type { Client } from "./clients/types";
+import { formatDistanceToNow, format, startOfDay, endOfDay } from 'date-fns'; // Import date functions
 import { uk } from 'date-fns/locale';
+import type { PaymentRecord } from "./payments/types"; // Import PaymentRecord type
 
 interface DashboardData {
-  clientCount: number; // Changed from parentCount
+  clientCount: number;
   childCount: number;
-  upcomingActivities: number; // Keep as placeholder for now
-  recentClients: Client[]; // Changed from recentParents
+  todayPaymentsSum: number; // Changed from upcomingActivities
+  recentClients: Client[];
 }
 
 // Helper to safely parse string date back to Date object
@@ -34,16 +35,17 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
   }
 
   try {
-    const clientsCol = collection(db, 'clients'); // Changed from 'parents'
+    const clientsCol = collection(db, 'clients');
+    const paymentsCol = collection(db, 'payments');
 
     // 1. Get Client Count
-    const clientCountSnapshot = await getCountFromServer(clientsCol); // Changed variable name
-    const clientCount = clientCountSnapshot.data().count; // Changed variable name
+    const clientCountSnapshot = await getCountFromServer(clientsCol);
+    const clientCount = clientCountSnapshot.data().count;
 
     // 2. Get Child Count (by fetching all clients and summing children arrays)
-    const clientsSnapshot = await getDocs(clientsCol); // Changed variable name
+    const clientsSnapshot = await getDocs(clientsCol);
     let childCount = 0;
-    clientsSnapshot.docs.forEach(doc => { // Changed variable name
+    clientsSnapshot.docs.forEach(doc => {
       const data = doc.data();
       if (data.children && Array.isArray(data.children)) {
         childCount += data.children.length;
@@ -51,12 +53,10 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     });
 
     // 3. Get Recent Activity (last 3 updated/created clients)
-    const recentQuery = query(clientsCol, orderBy("updatedAt", "desc"), limit(3)); // Changed collection variable
+    const recentQuery = query(clientsCol, orderBy("updatedAt", "desc"), limit(3));
     const recentSnapshot = await getDocs(recentQuery);
-    const recentClients = recentSnapshot.docs.map(doc => { // Changed variable name
+    const recentClients = recentSnapshot.docs.map(doc => {
         const data = doc.data();
-        // Ensure timestamps are handled correctly if they exist and are strings
-        // Convert back to Date objects for distance calculation
         const createdAtDate = parseDateString(data.createdAt);
         const updatedAtDate = parseDateString(data.updatedAt);
 
@@ -68,18 +68,24 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             email: data.email || '',
             comment: data.comment || '',
             children: data.children || [],
-            // Keep original string format if needed elsewhere, or use Date objects directly
-            createdAt: createdAtDate, // Use Date object
-            updatedAt: updatedAtDate, // Use Date object
-        } as Client; // Asserting the type after transformation - Changed Parent to Client
+            createdAt: createdAtDate,
+            updatedAt: updatedAtDate,
+        } as Client;
     });
 
 
-    // 4. Upcoming Activities (Placeholder)
-    const upcomingActivities = 0; // Replace with real data when available
+    // 4. Get Today's Payments Sum
+    const todayString = format(new Date(), 'yyyy-MM-dd');
+    const todayPaymentsQuery = query(paymentsCol, where("paymentDate", "==", todayString));
+    const todayPaymentsSnapshot = await getDocs(todayPaymentsQuery);
+    let todayPaymentsSum = 0;
+    todayPaymentsSnapshot.forEach(doc => {
+      const payment = doc.data() as PaymentRecord;
+      todayPaymentsSum += payment.amount;
+    });
 
     return {
-      data: { clientCount, childCount, upcomingActivities, recentClients }, // Changed parentCount, recentParents
+      data: { clientCount, childCount, todayPaymentsSum, recentClients },
       error: null
     };
 
@@ -89,7 +95,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             return { data: null, error: "Помилка доступу до даних. Перевірте дозволи." };
         }
          if (error.code === 'invalid-argument' && error.message.includes('index')) {
-             return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для сортування активності. Перевірте консоль Firebase." };
+             return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для сортування активності або платежів. Перевірте консоль Firebase." };
         }
     return { data: null, error: "Не вдалося завантажити дані для інформаційної панелі." };
   }
@@ -127,20 +133,29 @@ export default async function DashboardPage() {
      }
 
      // Data is available
-     const { clientCount, childCount, upcomingActivities, recentClients } = data; // Changed parentCount, recentParents
+     const { clientCount, childCount, todayPaymentsSum, recentClients } = data;
+
+     // Format today's payment sum
+      const formattedTodaySum = new Intl.NumberFormat("uk-UA", {
+        style: "currency",
+        currency: "UAH",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(todayPaymentsSum);
+
 
      return (
        <>
          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
            <Card>
              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-               <CardTitle className="text-sm font-medium">Всього клієнтів</CardTitle> {/* Changed text */}
+               <CardTitle className="text-sm font-medium">Всього клієнтів</CardTitle>
                <Users className="h-4 w-4 text-muted-foreground" />
              </CardHeader>
              <CardContent>
-               <div className="text-2xl font-bold">{clientCount}</div> {/* Changed variable */}
+               <div className="text-2xl font-bold">{clientCount}</div>
                <p className="text-xs text-muted-foreground">
-                 Зареєстровані клієнти в системі {/* Changed text */}
+                 Зареєстровані клієнти в системі
                </p>
              </CardContent>
            </Card>
@@ -152,19 +167,19 @@ export default async function DashboardPage() {
              <CardContent>
                <div className="text-2xl font-bold">{childCount}</div>
                <p className="text-xs text-muted-foreground">
-                 Діти, пов'язані з клієнтами {/* Changed text */}
+                 Діти, пов'язані з клієнтами
                </p>
              </CardContent>
            </Card>
            <Card>
              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-               <CardTitle className="text-sm font-medium">Майбутні заходи</CardTitle>
-               <Activity className="h-4 w-4 text-muted-foreground" />
+               <CardTitle className="text-sm font-medium">Платежі за сьогодні</CardTitle> {/* Changed Title */}
+               <CreditCard className="h-4 w-4 text-muted-foreground" /> {/* Changed Icon */}
              </CardHeader>
              <CardContent>
-               <div className="text-2xl font-bold">+{upcomingActivities}</div>
+               <div className="text-2xl font-bold">{formattedTodaySum}</div> {/* Display formatted sum */}
                 <p className="text-xs text-muted-foreground">
-                 Заходи, заплановані на цей тиждень (скоро)
+                 Загальна сума отриманих сьогодні платежів {/* Changed description */}
                </p>
              </CardContent>
            </Card>
@@ -175,14 +190,14 @@ export default async function DashboardPage() {
                <CardTitle>Остання активність</CardTitle>
             </CardHeader>
             <CardContent>
-               {recentClients.length > 0 ? ( // Changed variable
+               {recentClients.length > 0 ? (
                   <ul className="space-y-2 text-sm text-muted-foreground">
-                    {recentClients.map((client) => ( // Changed variable
-                      <li key={client.id}> {/* Changed variable */}
-                         - Оновлено клієнта: {client.firstName} {client.lastName} {/* Changed text and variable */}
-                         {client.updatedAt && ( // Changed variable
+                    {recentClients.map((client) => (
+                      <li key={client.id}>
+                         - Оновлено клієнта: {client.firstName} {client.lastName}
+                         {client.updatedAt && (
                             <span className="ml-2 text-xs">
-                                ({formatDistanceToNow(client.updatedAt, { addSuffix: true, locale: uk })}) {/* Changed variable */}
+                                ({formatDistanceToNow(client.updatedAt, { addSuffix: true, locale: uk })})
                             </span>
                          )}
                       </li>
