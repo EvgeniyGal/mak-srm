@@ -186,10 +186,7 @@ export const columns: ColumnDef<Class>[] = [
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Дії</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => navigator.clipboard.writeText(classItem.id)}>
-                Копіювати ID заняття
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {/* Removed Copy ID Item and Separator */}
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
                 Редагувати
