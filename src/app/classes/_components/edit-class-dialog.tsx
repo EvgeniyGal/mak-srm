@@ -51,18 +51,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
 
   const form = useForm<EditClassFormInput>({
     resolver: zodResolver(editClassFormSchema),
-    defaultValues: {
-      title: classItem.title,
-      capacity: classItem.capacity,
-      latency: classItem.latency,
-      // Ensure schedule has IDs, generate if missing (unlikely for existing data)
-       schedule: (classItem.schedule?.map(entry => ({
-            ...entry,
-            id: entry.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` // Ensure ID exists
-       })) || [{ id: `temp-${Date.now()}`, day: "", time: "" }]),
-      children: classItem.children ?? [], // Initialize children
-      teachers: classItem.teachers ?? [], // Initialize teachers
-    },
+    // Default values are set in useEffect to react to changes
   });
 
    const { fields: scheduleFields, append: appendSchedule, remove: removeSchedule, replace } = useFieldArray({
@@ -71,45 +60,72 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
     });
 
 
-   // Reset form when the class data changes or dialog opens
+   // Reset form when the class data changes or dialog opens/closes
    useEffect(() => {
-    if (isOpen) {
-       const initialSchedule = (classItem.schedule?.length ? classItem.schedule : [{ day: "", time: "" }]).map(entry => ({
+    if (isOpen && classItem) {
+       // Ensure schedule has IDs, generate if missing
+       const initialSchedule = (classItem.schedule && classItem.schedule.length > 0 ? classItem.schedule : [{ day: "", time: "" }]).map(entry => ({
             ...entry,
-            id: entry.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` // Ensure ID exists
+            // Ensure ID exists, generate a unique one if missing or temporary from a previous failed add
+            id: entry.id && !entry.id.startsWith('temp-') ? entry.id : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
        }));
 
-      form.reset({
-        title: classItem.title,
-        capacity: classItem.capacity,
-        latency: classItem.latency,
-        schedule: initialSchedule, // Reset schedule array
-        children: classItem.children ?? [], // Reset children array
-        teachers: classItem.teachers ?? [], // Reset teachers array
-      });
-       replace(initialSchedule); // Sync field array state
-       form.trigger(); // Re-validate after reset
+       // Reset the entire form with new default values
+       form.reset({
+         title: classItem.title,
+         capacity: classItem.capacity,
+         latency: classItem.latency,
+         schedule: initialSchedule, // Reset schedule array in form state
+         // Keep children and teachers from the original item as they are managed separately
+         children: classItem.children ?? [],
+         teachers: classItem.teachers ?? [],
+       });
+        // Explicitly replace the field array state to sync with the reset form state
+        replace(initialSchedule);
+        // Optional: Trigger validation after reset if needed immediately
+        // form.trigger();
+    } else if (!isOpen) {
+         // Optionally reset form when dialog closes to clear validation errors etc.
+         form.reset({
+             title: "",
+             capacity: 1,
+             latency: "",
+             schedule: [{ id: `temp-${Date.now()}`, day: "", time: "" }],
+             children: [],
+             teachers: [],
+         });
+         replace([{ id: `temp-${Date.now()}`, day: "", time: "" }]); // Reset field array too
     }
-  }, [classItem, isOpen, form, replace]);
+  }, [classItem, isOpen, form.reset, replace]); // form.reset and replace are stable
 
-  const { isSubmitting } = form.formState;
+  const { isSubmitting, errors } = form.formState;
+   // Log form errors for easier debugging
+   useEffect(() => {
+        if (Object.keys(errors).length > 0) {
+            console.error("Form validation errors:", errors);
+        }
+   }, [errors]);
+
 
   async function onSubmit(values: EditClassFormInput) {
+     console.log("Attempting to submit updated class values:", values);
      // Update all editable fields including the schedule
      // Children and teachers are still managed via their dedicated dialogs, but we pass the existing arrays
      const valuesToUpdate = {
         title: values.title,
         capacity: values.capacity,
         latency: values.latency,
-        // Ensure all schedule entries have a unique ID before updating
+        // Ensure all schedule entries have a unique, non-temporary ID before updating
         schedule: values.schedule.map(entry => ({
             ...entry,
-            id: entry.id.startsWith('temp-') ? `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` : entry.id, // Assign new IDs if temporary
+             // Assign new IDs if temporary or missing (should have been handled in useEffect, but double-check)
+            id: entry.id && !entry.id.startsWith('temp-') ? entry.id : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
         })),
-        children: classItem.children, // Keep existing children (managed separately)
-        teachers: classItem.teachers, // Keep existing teachers (managed separately)
+        // Keep existing children/teachers from the original item prop, NOT from form values
+        children: classItem.children ?? [],
+        teachers: classItem.teachers ?? [],
      };
-     console.log("Submitting updated class values:", valuesToUpdate);
+     console.log("Sanitized values for Firestore update:", valuesToUpdate);
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -124,25 +140,25 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
      try {
         const classRef = doc(db, "classes", classItem.id);
         await updateDoc(classRef, {
-            ...valuesToUpdate, // Update all fields from the form
+            ...valuesToUpdate, // Update all fields from the sanitized object
             updatedAt: Timestamp.now(),
         });
-         console.log("Class updated successfully");
+         console.log("Class updated successfully:", classItem.id);
 
-        onOpenChange(false);
+        onOpenChange(false); // Close dialog on success
         toast({
            title: "Заняття оновлено",
            description: `"${values.title}" успішно оновлено.`,
             variant: "default",
         });
-         window.location.reload(); // Simple refresh
+         window.location.reload(); // Simple refresh (consider better state management later)
      } catch (error) {
         console.error("Не вдалося оновити заняття:", error);
         const zodError = error instanceof z.ZodError ? error.errors : null;
-         console.error("Validation errors:", zodError);
+         console.error("Validation errors during submission:", zodError);
         toast({
            title: "Помилка валідації або збереження",
-           description: `Не вдалося оновити заняття. Перевірте дані. ${zodError ? JSON.stringify(zodError) : ''}`,
+           description: `Не вдалося оновити заняття. Перевірте дані. ${error instanceof Error ? error.message : ''} ${zodError ? JSON.stringify(zodError) : ''}`,
            variant: "destructive",
         });
      }
@@ -157,12 +173,12 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
           <DialogTitle>Редагувати заняття</DialogTitle>
            <DialogDescription>
             {isDbAvailable
-                ? `Оновіть дані для "${classItem.title}". Діти та викладачі керуються окремо.`
+                ? `Оновіть дані для "${classItem?.title || 'заняття'}". Діти та викладачі керуються окремо.`
                 : 'База даних недоступна. Редагування неможливе.'
             }
           </DialogDescription>
         </DialogHeader>
-         {isDbAvailable ? (
+         {isDbAvailable && classItem ? ( // Ensure classItem is loaded
             <Form {...form}>
              {/* Added scroll area */}
             <div className="max-h-[70vh] overflow-y-auto px-1 py-4">
@@ -260,9 +276,9 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
                             onClick={() => removeSchedule(index)}
                             disabled={scheduleFields.length <= 1}
                             className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-destructive"
+                            aria-label="Видалити час"
                             >
                                 <Trash2 className="h-4 w-4" />
-                                <span className="sr-only">Видалити час</span>
                             </Button>
                         </div>
                         ))}
@@ -270,12 +286,14 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
                         type="button"
                         variant="outline"
                         size="sm"
+                        // Add a unique temporary ID when appending
                          onClick={() => appendSchedule({ id: `temp-${Date.now()}`, day: "", time: "" })}
                         className="mt-2 w-full"
                         >
                         <CalendarPlus className="mr-2 h-4 w-4" />
                         Додати час до розкладу
                         </Button>
+                        {/* Display root error for schedule array (e.g., min length) */}
                         <FormMessage>{form.formState.errors.schedule?.root?.message || form.formState.errors.schedule?.message}</FormMessage>
                     </div>
 
@@ -300,7 +318,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо редагувати заняття через проблеми з базою даних.
+                 {isDbAvailable ? "Завантаження даних заняття..." : "Неможливо редагувати заняття через проблеми з базою даних."}
              </div>
         )}
       </DialogContent>

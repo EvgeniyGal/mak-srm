@@ -21,7 +21,7 @@ import { Class, ScheduleEntry, ClassChildReference, ClassTeacherReference } from
 import { DeleteClassDialog } from "./delete-class-dialog";
 import { EditClassDialog } from "./edit-class-dialog";
 import { ManageClassChildrenDialog } from "./manage-class-children-dialog";
-// Removed import { ManageScheduleDialog } from "./manage-schedule-dialog";
+// Removed import { ManageScheduleDialog } from "./manage-schedule-dialog"; // Removed Schedule Dialog Import
 import { ManageClassTeachersDialog } from "./manage-class-teachers-dialog";
 
 // Helper component for the Schedule cell
@@ -207,6 +207,12 @@ export const columns: ColumnDef<Class>[] = [
       const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
+      // Ensure classItem is not undefined before rendering dialogs
+      if (!classItem) {
+          // Optionally render a loading state or null
+          return null;
+      }
+
       return (
         <>
           <DropdownMenu>
@@ -232,10 +238,10 @@ export const columns: ColumnDef<Class>[] = [
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Conditional rendering for dialogs */}
+          {/* Conditional rendering for dialogs, ensuring classItem is passed */}
           {isEditDialogOpen && (
             <EditClassDialog
-              classItem={classItem}
+              classItem={classItem} // Pass the classItem prop here
               isOpen={isEditDialogOpen}
               onOpenChange={setIsEditDialogOpen}
             />
