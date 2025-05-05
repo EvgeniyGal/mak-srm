@@ -1,20 +1,30 @@
+// src/app/page.tsx
 import { collection, getDocs, getCountFromServer, query, orderBy, limit, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Baby, CreditCard, UserCheck, AlertTriangle } from "lucide-react"; // Added UserCheck
+import { Users, Baby, CreditCard, UserCheck, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"; // Import Accordion
 import type { Client } from "./clients/types";
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
 import type { PaymentRecord } from "./payments/types";
-import type { AttendanceRecord } from "./attendance/types"; // Import AttendanceRecord type
+import type { AttendanceRecord } from "./attendance/types";
+
+interface GroupedAttendance {
+    [className: string]: {
+        records: AttendanceRecord[];
+        count: number;
+    };
+}
 
 interface DashboardData {
   clientCount: number;
   childCount: number;
   todayPaymentsSum: number;
-  todayAttendanceRecords: AttendanceRecord[]; // Changed from recentClients to todayAttendanceRecords
+  todayAttendanceGrouped: GroupedAttendance;
+  todayTotalAttendanceCount: number;
 }
 
 // Helper to safely parse string date back to Date object (might not be needed if not using date objects)
@@ -38,7 +48,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
   try {
     const clientsCol = collection(db, 'clients');
     const paymentsCol = collection(db, 'payments');
-    const attendanceCol = collection(db, 'attendance'); // Attendance collection
+    const attendanceCol = collection(db, 'attendance');
 
     // 1. Get Client Count
     const clientCountSnapshot = await getCountFromServer(clientsCol);
@@ -64,15 +74,16 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
       todayPaymentsSum += payment.amount;
     });
 
-    // 4. Get Today's Attendance Records
-    // This query requires a composite index on 'date' (ascending) and 'recordedAt' (descending).
-    // Create it in Firestore console if you see related errors.
+    // 4. Get Today's Attendance Records and Group Them
     const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "desc"));
     const todayAttendanceSnapshot = await getDocs(todayAttendanceQuery);
-    const todayAttendanceRecords = todayAttendanceSnapshot.docs.map(doc => {
+
+    const todayAttendanceGrouped: GroupedAttendance = {};
+    let todayTotalAttendanceCount = 0;
+
+    todayAttendanceSnapshot.docs.forEach(doc => {
         const data = doc.data();
-        // Basic conversion, assuming data structure matches AttendanceRecord
-        return {
+        const record: AttendanceRecord = {
             id: doc.id,
             date: data.date || 'N/A',
             classId: data.classId || 'N/A',
@@ -82,15 +93,20 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             clientId: data.clientId || 'N/A',
             clientFirstName: data.clientFirstName || '',
             clientLastName: data.clientLastName || '',
-            amount: data.amount || 0, // amount is not typically on AttendanceRecord, might need adjustment
-            // Safely handle recordedAt, assuming it could be Timestamp or null/undefined
             recordedAt: data.recordedAt instanceof Timestamp ? data.recordedAt : null,
-        } satisfies AttendanceRecord;
+        };
+
+        if (!todayAttendanceGrouped[record.className]) {
+            todayAttendanceGrouped[record.className] = { records: [], count: 0 };
+        }
+        todayAttendanceGrouped[record.className].records.push(record);
+        todayAttendanceGrouped[record.className].count++;
+        todayTotalAttendanceCount++;
     });
 
 
     return {
-      data: { clientCount, childCount, todayPaymentsSum, todayAttendanceRecords },
+      data: { clientCount, childCount, todayPaymentsSum, todayAttendanceGrouped, todayTotalAttendanceCount },
       error: null
     };
 
@@ -99,7 +115,6 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
      if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: null, error: "Помилка доступу до даних. Перевірте дозволи." };
      }
-     // Improve index error message specifically for attendance query
      if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
          if (error.message.includes('attendance') || error.message.includes('recordedAt') || error.message.includes('date')) {
               return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
@@ -108,6 +123,16 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
      }
     return { data: null, error: "Не вдалося завантажити дані для інформаційної панелі." };
   }
+}
+
+// Function to get correct Ukrainian plural for 'дитина'
+function getChildPlural(count: number): string {
+    const num = Math.abs(count) % 100;
+    const num1 = num % 10;
+    if (num > 10 && num < 20) return "дітей";
+    if (num1 > 1 && num1 < 5) return "дитини";
+    if (num1 === 1) return "дитина";
+    return "дітей";
 }
 
 
@@ -142,7 +167,7 @@ export default async function DashboardPage() {
      }
 
      // Data is available
-     const { clientCount, childCount, todayPaymentsSum, todayAttendanceRecords } = data;
+     const { clientCount, childCount, todayPaymentsSum, todayAttendanceGrouped, todayTotalAttendanceCount } = data;
 
      // Format today's payment sum
       const formattedTodaySum = new Intl.NumberFormat("uk-UA", {
@@ -194,32 +219,46 @@ export default async function DashboardPage() {
            </Card>
          </div>
 
-         {/* Today's Attendance Card */}
-         <Card className="mt-4"> {/* Add margin-top */}
+         {/* Today's Attendance Card - Updated */}
+         <Card className="mt-4">
             <CardHeader>
                <CardTitle>Відвідуваність сьогодні</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                    Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)}
+                 </p>
             </CardHeader>
             <CardContent>
-               {todayAttendanceRecords.length > 0 ? (
-                  <ul className="space-y-2 text-sm text-muted-foreground max-h-60 overflow-y-auto"> {/* Added scroll */}
-                    {todayAttendanceRecords.map((record) => (
-                      <li key={record.id} className="flex justify-between items-center">
-                         <div>
-                             <span className="font-medium">{record.childName}</span> - {record.className}
-                         </div>
-                         {/* Check if recordedAt is a valid Timestamp before formatting */}
-                         {record.recordedAt instanceof Timestamp ? (
-                            <span className="text-xs ml-2">
-                                {format(record.recordedAt.toDate(), "HH:mm", { locale: uk })} {/* Format time */}
-                            </span>
-                          ) : (
-                             <span className="text-xs ml-2 text-muted-foreground italic">N/A</span>
-                          )}
-                      </li>
+               {todayTotalAttendanceCount > 0 ? (
+                 <Accordion type="single" collapsible className="w-full">
+                    {Object.entries(todayAttendanceGrouped).map(([className, { records, count }]) => (
+                         <AccordionItem value={className} key={className}>
+                           <AccordionTrigger>
+                             <div className="flex justify-between w-full pr-4">
+                               <span>{className}</span>
+                                <span className="text-sm text-muted-foreground">{count} {getChildPlural(count)}</span>
+                             </div>
+                           </AccordionTrigger>
+                           <AccordionContent>
+                                <ul className="space-y-1 pl-4 text-sm text-muted-foreground">
+                                    {records.map((record) => (
+                                         <li key={record.id} className="flex justify-between items-center">
+                                            <span>{record.childName}</span>
+                                             {record.recordedAt instanceof Timestamp ? (
+                                                <span className="text-xs ml-2">
+                                                    {format(record.recordedAt.toDate(), "HH:mm", { locale: uk })}
+                                                </span>
+                                              ) : (
+                                                 <span className="text-xs ml-2 text-muted-foreground italic">N/A</span>
+                                              )}
+                                         </li>
+                                    ))}
+                                </ul>
+                           </AccordionContent>
+                         </AccordionItem>
                     ))}
-                  </ul>
+                 </Accordion>
                ) : (
-                   <p className="text-muted-foreground">Сьогодні ще ніхто не відмітився.</p>
+                   <p className="text-muted-foreground text-center py-4">Сьогодні ще ніхто не відмітився.</p>
                )}
             </CardContent>
          </Card>
