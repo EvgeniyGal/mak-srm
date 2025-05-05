@@ -5,11 +5,35 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import { format, parseISO } from 'date-fns';
 import { uk } from 'date-fns/locale';
-import { useState } from 'react';
+import { useState, useEffect } from 'react'; // Import useEffect
 
 import { Button } from "@/components/ui/button";
 import { PaymentRecord } from "../types";
 import { DeletePaymentDialog } from "./delete-payment-dialog"; // To be created
+
+// Client-side component to render the formatted amount safely
+function FormattedAmount({ amountValue }: { amountValue: number }) {
+    const [formattedAmount, setFormattedAmount] = useState<string | null>(null);
+
+    useEffect(() => {
+        // Format amount only on the client after hydration
+        const formatted = new Intl.NumberFormat("uk-UA", {
+            style: "currency",
+            currency: "UAH",
+            minimumFractionDigits: 0, // Omit kopecks if zero
+            maximumFractionDigits: 2,
+        }).format(amountValue);
+        setFormattedAmount(formatted);
+    }, [amountValue]); // Re-run effect if amountValue changes
+
+    if (formattedAmount === null) {
+        // Render a placeholder or nothing while loading on the client
+        return <div className="text-right font-medium pr-4 text-muted-foreground italic">...</div>;
+    }
+
+    return <div className="text-right font-medium pr-4">{formattedAmount}</div>;
+}
+
 
 export const columns: ColumnDef<PaymentRecord>[] = [
   {
@@ -93,14 +117,8 @@ export const columns: ColumnDef<PaymentRecord>[] = [
     ),
      cell: ({ row }) => {
         const amount = parseFloat(row.getValue("amount"));
-        const formatted = new Intl.NumberFormat("uk-UA", {
-            style: "currency",
-            currency: "UAH",
-            minimumFractionDigits: 0, // Omit kopecks if zero
-            maximumFractionDigits: 2,
-        }).format(amount);
-
-        return <div className="text-right font-medium pr-4">{formatted}</div>;
+        // Render the client-side component for safe formatting
+        return <FormattedAmount amountValue={amount} />;
      },
      sortingFn: 'alphanumeric', // Correct sorting for numbers
   },
