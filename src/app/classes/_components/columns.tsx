@@ -239,14 +239,14 @@ export const columns: ColumnDef<Class>[] = [
             </DropdownMenuContent>
           </DropdownMenu>
           {/* Conditional rendering for dialogs, ensuring classItem is passed */}
-          {isEditDialogOpen && (
+          {isEditDialogOpen && classItem && (
             <EditClassDialog
               classItem={classItem} // Pass the classItem prop here
               isOpen={isEditDialogOpen}
               onOpenChange={setIsEditDialogOpen}
             />
           )}
-          {isDeleteDialogOpen && (
+          {isDeleteDialogOpen && classItem && (
             <DeleteClassDialog
               classId={classItem.id}
               className={classItem.title}
@@ -261,3 +261,5 @@ export const columns: ColumnDef<Class>[] = [
      enableHiding: false,
   },
 ];
+
+    

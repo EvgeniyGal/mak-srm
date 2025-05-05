@@ -63,40 +63,53 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
    // Reset form when the class data changes or dialog opens/closes
    useEffect(() => {
     if (isOpen && classItem) {
-       // Ensure schedule has IDs, generate if missing
-       const initialSchedule = (classItem.schedule && classItem.schedule.length > 0 ? classItem.schedule : [{ day: "", time: "" }]).map(entry => ({
+        // Use optional chaining and nullish coalescing for safety
+       const scheduleFromProp = classItem.schedule ?? [];
+       // Ensure schedule has IDs, generate if missing. Default to one empty entry if array is empty.
+       const initialSchedule = (scheduleFromProp.length > 0 ? scheduleFromProp : [{ id: `temp-new-${Date.now()}`, day: "", time: "" }]).map(entry => ({
             ...entry,
-            // Ensure ID exists, generate a unique one if missing or temporary from a previous failed add
-            id: entry.id && !entry.id.startsWith('temp-') ? entry.id : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+            // Ensure ID exists, generate a unique one if missing or temporary
+            // Use a more specific prefix for temporary IDs generated during edit
+            id: entry.id && typeof entry.id === 'string' && !entry.id.startsWith('temp-')
+                ? entry.id
+                : `temp-edit-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
        }));
 
-       // Reset the entire form with new default values
+       // Reset the entire form with new default values from classItem
        form.reset({
-         title: classItem.title,
-         capacity: classItem.capacity,
-         latency: classItem.latency,
+         title: classItem.title ?? "", // Add nullish coalescing
+         capacity: classItem.capacity ?? 1,
+         latency: classItem.latency ?? "",
          schedule: initialSchedule, // Reset schedule array in form state
          // Keep children and teachers from the original item as they are managed separately
          children: classItem.children ?? [],
          teachers: classItem.teachers ?? [],
        });
-        // Explicitly replace the field array state to sync with the reset form state
-        replace(initialSchedule);
-        // Optional: Trigger validation after reset if needed immediately
-        // form.trigger();
+
+       // Explicitly replace the field array state to sync with the reset form state
+       // Make sure `replace` is stable or included in dependency array if it's not
+       replace(initialSchedule);
+
+       // Optional: Trigger validation after reset if needed immediately
+       // form.trigger();
+
     } else if (!isOpen) {
          // Optionally reset form when dialog closes to clear validation errors etc.
+         // Use a default empty schedule structure
+         const defaultSchedule = [{ id: `temp-close-${Date.now()}`, day: "", time: "" }];
          form.reset({
              title: "",
              capacity: 1,
              latency: "",
-             schedule: [{ id: `temp-${Date.now()}`, day: "", time: "" }],
+             schedule: defaultSchedule,
              children: [],
              teachers: [],
          });
-         replace([{ id: `temp-${Date.now()}`, day: "", time: "" }]); // Reset field array too
+         replace(defaultSchedule); // Reset field array too
     }
-  }, [classItem, isOpen, form.reset, replace]); // form.reset and replace are stable
+   // Only re-run the effect if `isOpen` or `classItem` changes.
+   // form.reset and replace are stable functions from react-hook-form and don't need to be dependencies.
+  }, [classItem, isOpen]);
 
   const { isSubmitting, errors } = form.formState;
    // Log form errors for easier debugging
@@ -118,8 +131,10 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
         // Ensure all schedule entries have a unique, non-temporary ID before updating
         schedule: values.schedule.map(entry => ({
             ...entry,
-             // Assign new IDs if temporary or missing (should have been handled in useEffect, but double-check)
-            id: entry.id && !entry.id.startsWith('temp-') ? entry.id : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+             // Assign new IDs if temporary or missing (using a final prefix)
+             id: entry.id && typeof entry.id === 'string' && !entry.id.startsWith('temp-')
+                ? entry.id
+                : `final-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
         })),
         // Keep existing children/teachers from the original item prop, NOT from form values
         children: classItem.children ?? [],
@@ -287,7 +302,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
                         variant="outline"
                         size="sm"
                         // Add a unique temporary ID when appending
-                         onClick={() => appendSchedule({ id: `temp-${Date.now()}`, day: "", time: "" })}
+                         onClick={() => appendSchedule({ id: `temp-add-${Date.now()}`, day: "", time: "" })}
                         className="mt-2 w-full"
                         >
                         <CalendarPlus className="mr-2 h-4 w-4" />
@@ -325,3 +340,5 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
     </Dialog>
   );
 }
+
+    
