@@ -1,11 +1,11 @@
-// src/app/parents/_components/edit-parent-dialog.tsx
+// src/app/clients/_components/add-client-dialog.tsx
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import { doc, updateDoc, Timestamp } from "firebase/firestore"; // Import Firestore functions
+import { PlusCircle, Loader2 } from "lucide-react";
+import { collection, addDoc, Timestamp } from "firebase/firestore"; // Import Firestore functions
 import { db } from "@/lib/firebase/config"; // Import db instance
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Form,
@@ -28,91 +29,67 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { parentSchema, type ParentInput } from "@/lib/validators";
-import type { Parent } from "../types";
-// import { updateParentAction } from "../actions"; // Assuming server action
+import { clientSchema, type ClientInput } from "@/lib/validators"; // Changed from parentSchema, ParentInput
+// We might need a server action for robust implementation later
+// import { addClientAction } from "../actions";
 
-interface EditParentDialogProps {
-  parent: Parent;
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDialogProps) {
+export function AddClientDialog() { // Renamed component
+  const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
   const isDbAvailable = !!db; // Check if db is initialized
 
-  const form = useForm<ParentInput>({
-    resolver: zodResolver(parentSchema),
-    // Initialize with parent data
+  const form = useForm<ClientInput>({ // Changed from ParentInput
+    resolver: zodResolver(clientSchema), // Changed from parentSchema
     defaultValues: {
-      firstName: parent.firstName,
-      lastName: parent.lastName,
-      phone: parent.phone,
-      email: parent.email ?? "",
-      comment: parent.comment ?? "",
-      children: parent.children ?? [], // Initialize with existing children or empty array
+      firstName: "",
+      lastName: "",
+      phone: "",
+      email: "",
+      comment: "",
+      children: [], // Initialize children as empty array
     },
   });
 
-   // Reset form when the parent data changes or dialog opens
-   useEffect(() => {
-    if (isOpen) {
-      form.reset({
-        firstName: parent.firstName,
-        lastName: parent.lastName,
-        phone: parent.phone,
-        email: parent.email ?? "",
-        comment: parent.comment ?? "",
-        children: parent.children ?? [], // Reset children array as well
-      });
-    }
-  }, [parent, isOpen, form]);
-
-
   const { isSubmitting } = form.formState;
 
-  async function onSubmit(values: ParentInput) {
-     // Make sure children array is included, even if empty
-     const valuesToUpdate = {
-       ...values,
-       children: values.children ?? [], // Ensure children is always an array
-     };
-     console.log("Submitting updated values:", valuesToUpdate);
+  async function onSubmit(values: ClientInput) { // Changed from ParentInput
+     console.log("Submitting values:", values);
 
-      if (!db) {
+     if (!db) {
         console.error("Firestore DB instance is not available.");
         toast({
             title: "Помилка",
-            description: "Не вдалося підключитися до бази даних. Зміни не збережено.",
+            description: "Не вдалося підключитися до бази даних. Перевірте конфігурацію.",
             variant: "destructive",
         });
         return;
      }
 
-     // TODO: Implement Server Action for updating parent
-     // For now, client-side update for demonstration (not recommended for production)
+     // TODO: Implement Server Action for adding client
+     // For now, client-side add for demonstration (not recommended for production)
      try {
-        const parentRef = doc(db, "parents", parent.id);
-        await updateDoc(parentRef, {
-            ...valuesToUpdate, // Use valuesToUpdate which includes the children array
-             updatedAt: Timestamp.now(), // Use Firestore Timestamp
+        const clientsCol = collection(db, 'clients'); // Changed from 'parents'
+        const docRef = await addDoc(clientsCol, { // Changed collection
+          ...values,
+          createdAt: Timestamp.now(), // Use Firestore Timestamp
+          updatedAt: Timestamp.now(), // Add updatedAt on creation as well
         });
-         console.log("Parent updated successfully");
+        console.log("Client added with ID: ", docRef.id); // Changed from Parent
 
-        onOpenChange(false); // Close dialog on success
+        form.reset();
+        setIsOpen(false);
         toast({
-           title: "Батька оновлено",
-           description: `${values.firstName} ${values.lastName} успішно оновлено.`,
-            variant: "default",
+           title: "Клієнта додано", // Changed text
+           description: `${values.firstName} ${values.lastName} успішно додано.`,
+           variant: "default",
         });
         // Consider revalidating data or using real-time listeners
-         window.location.reload(); // Simple refresh for now
+        window.location.reload(); // Simple refresh for now
      } catch (error) {
-        console.error("Не вдалося оновити батька:", error);
+        console.error("Не вдалося додати клієнта:", error); // Changed text
         toast({
            title: "Помилка",
-           description: "Не вдалося оновити батька. Будь ласка, спробуйте ще раз.",
+           description: "Не вдалося додати клієнта. Будь ласка, спробуйте ще раз.", // Changed text
            variant: "destructive",
         });
      }
@@ -120,18 +97,22 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
 
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button disabled={!isDbAvailable}> {/* Disable button if DB not available */}
+          <PlusCircle className="mr-2 h-4 w-4" /> Додати клієнта {/* Changed text */}
+        </Button>
+      </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Редагувати батька</DialogTitle>
-           <DialogDescription>
+          <DialogTitle>Додати нового клієнта</DialogTitle> {/* Changed text */}
+          <DialogDescription>
             {isDbAvailable
-                ? `Оновіть дані для ${parent.firstName} ${parent.lastName}. Натисніть "Зберегти зміни", коли закінчите.`
-                : 'База даних недоступна. Неможливо редагувати батька.'
-            }
+              ? 'Заповніть дані нового клієнта. Натисніть "Зберегти", коли закінчите.' // Changed text
+              : 'База даних недоступна. Неможливо додати клієнта.'} {/* Changed text */}
           </DialogDescription>
         </DialogHeader>
-         {isDbAvailable ? (
+        {isDbAvailable ? (
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
                 <FormField
@@ -199,18 +180,18 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
                     </FormItem>
                 )}
                 />
-                {/* Children are now managed via the ChildrenCell component, no direct form field here */}
+                {/* Children are now managed via the ChildrenCell component */}
                 <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
                     Скасувати
                 </Button>
                 <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
                     {isSubmitting ? (
                     <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
                     </>
                     ) : (
-                    "Зберегти зміни"
+                    "Зберегти клієнта" // Changed text
                     )}
                 </Button>
                 </DialogFooter>
@@ -218,7 +199,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо редагувати батька через проблеми з підключенням до бази даних.
+                 Неможливо додати клієнта через проблеми з підключенням до бази даних. {/* Changed text */}
              </div>
         )}
       </DialogContent>

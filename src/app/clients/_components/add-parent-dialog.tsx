@@ -1,4 +1,4 @@
-// src/app/parents/_components/add-parent-dialog.tsx
+// src/app/clients/_components/add-client-dialog.tsx
 "use client";
 
 import { useState } from "react";
@@ -29,17 +29,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { parentSchema, type ParentInput } from "@/lib/validators";
+import { clientSchema, type ClientInput } from "@/lib/validators"; // Changed from parentSchema, ParentInput
 // We might need a server action for robust implementation later
-// import { addParentAction } from "../actions";
+// import { addClientAction } from "../actions";
 
-export function AddParentDialog() {
+export function AddClientDialog() { // Renamed component
   const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
   const isDbAvailable = !!db; // Check if db is initialized
 
-  const form = useForm<ParentInput>({
-    resolver: zodResolver(parentSchema),
+  const form = useForm<ClientInput>({ // Changed from ParentInput
+    resolver: zodResolver(clientSchema), // Changed from parentSchema
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -52,7 +52,7 @@ export function AddParentDialog() {
 
   const { isSubmitting } = form.formState;
 
-  async function onSubmit(values: ParentInput) {
+  async function onSubmit(values: ClientInput) { // Changed from ParentInput
      console.log("Submitting values:", values);
 
      if (!db) {
@@ -65,30 +65,31 @@ export function AddParentDialog() {
         return;
      }
 
-     // TODO: Implement Server Action for adding parent
+     // TODO: Implement Server Action for adding client
      // For now, client-side add for demonstration (not recommended for production)
      try {
-        const parentsCol = collection(db, 'parents');
-        const docRef = await addDoc(parentsCol, {
+        const clientsCol = collection(db, 'clients'); // Changed from 'parents'
+        const docRef = await addDoc(clientsCol, { // Changed collection
           ...values,
           createdAt: Timestamp.now(), // Use Firestore Timestamp
+          updatedAt: Timestamp.now(), // Add updatedAt on creation as well
         });
-        console.log("Parent added with ID: ", docRef.id);
+        console.log("Client added with ID: ", docRef.id); // Changed from Parent
 
         form.reset();
         setIsOpen(false);
         toast({
-           title: "Батька додано",
+           title: "Клієнта додано", // Changed text
            description: `${values.firstName} ${values.lastName} успішно додано.`,
            variant: "default",
         });
         // Consider revalidating data or using real-time listeners
         window.location.reload(); // Simple refresh for now
      } catch (error) {
-        console.error("Не вдалося додати батька:", error);
+        console.error("Не вдалося додати клієнта:", error); // Changed text
         toast({
            title: "Помилка",
-           description: "Не вдалося додати батька. Будь ласка, спробуйте ще раз.",
+           description: "Не вдалося додати клієнта. Будь ласка, спробуйте ще раз.", // Changed text
            variant: "destructive",
         });
      }
@@ -99,16 +100,16 @@ export function AddParentDialog() {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button disabled={!isDbAvailable}> {/* Disable button if DB not available */}
-          <PlusCircle className="mr-2 h-4 w-4" /> Додати батька
+          <PlusCircle className="mr-2 h-4 w-4" /> Додати клієнта {/* Changed text */}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Додати нового батька</DialogTitle>
+          <DialogTitle>Додати нового клієнта</DialogTitle> {/* Changed text */}
           <DialogDescription>
             {isDbAvailable
-              ? 'Заповніть дані нового батька. Натисніть "Зберегти", коли закінчите.'
-              : 'База даних недоступна. Неможливо додати батька.'}
+              ? 'Заповніть дані нового клієнта. Натисніть "Зберегти", коли закінчите.' // Changed text
+              : 'База даних недоступна. Неможливо додати клієнта.'} {/* Changed text */}
           </DialogDescription>
         </DialogHeader>
         {isDbAvailable ? (
@@ -190,7 +191,7 @@ export function AddParentDialog() {
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
                     </>
                     ) : (
-                    "Зберегти батька"
+                    "Зберегти клієнта" // Changed text
                     )}
                 </Button>
                 </DialogFooter>
@@ -198,7 +199,7 @@ export function AddParentDialog() {
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо додати батька через проблеми з підключенням до бази даних.
+                 Неможливо додати клієнта через проблеми з підключенням до бази даних. {/* Changed text */}
              </div>
         )}
       </DialogContent>

@@ -55,10 +55,10 @@ export default function RootLayout({
                   </Link>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                  <Link href="/parents" passHref>
-                    <SidebarMenuButton tooltip="Батьки">
+                  <Link href="/clients" passHref> {/* Changed href */}
+                    <SidebarMenuButton tooltip="Клієнти"> {/* Changed tooltip */}
                       <Users />
-                      <span>Батьки</span>
+                      <span>Клієнти</span> {/* Changed text */}
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>

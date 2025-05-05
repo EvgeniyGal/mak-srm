@@ -1,4 +1,4 @@
-// src/app/parents/page.tsx
+// src/app/clients/page.tsx
 import {
   collection,
   getDocs,
@@ -10,17 +10,17 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { ParentsDataTable } from './_components/parents-data-table';
+import { ClientsDataTable } from './_components/clients-data-table'; // Changed import
 import { columns } from './_components/columns';
-import { AddParentDialog } from './_components/add-parent-dialog';
-import type { Parent, Child } from './types'; // Correctly import Parent and Child
+import { AddClientDialog } from './_components/add-client-dialog'; // Changed import
+import type { Client, Child } from './types'; // Changed import from Parent to Client
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Батьки - МАК клуб", // Updated title
+  title: "Клієнти - МАК клуб", // Updated title
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
@@ -50,18 +50,18 @@ const processChildren = (childrenData: any[] | undefined): Child[] => {
 };
 
 
-async function getParents(): Promise<{ data: Parent[], error: string | null }> {
+async function getClients(): Promise<{ data: Client[], error: string | null }> { // Renamed function, changed Parent to Client
     if (!db) {
-        console.error("Firestore database instance is not available in getParents.");
+        console.error("Firestore database instance is not available in getClients."); // Changed function name in log
         return { data: [], error: "Не вдалося підключитися до бази даних." };
     }
     try {
-        const parentsCol = collection(db, 'parents');
+        const clientsCol = collection(db, 'clients'); // Changed collection name
         // Order by first name, case-insensitive might require more complex querying or client-side sort
-        const q = query(parentsCol, orderBy('firstName', 'asc')); // Order by firstName
-        const parentsSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
+        const q = query(clientsCol, orderBy('firstName', 'asc')); // Changed collection variable
+        const clientsSnapshot: QuerySnapshot<DocumentData> = await getDocs(q); // Changed variable name
 
-        const parentsList = parentsSnapshot.docs.map(doc => {
+        const clientsList = clientsSnapshot.docs.map(doc => { // Changed variable name
             const data = doc.data();
 
             // Convert timestamps to strings for client component compatibility
@@ -83,13 +83,13 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
                 children: childrenArray, // Include the processed children array
                 createdAt: createdAtString, // Pass string version
                 updatedAt: updatedAtString, // Pass string version
-            } satisfies Parent; // Use satisfies for better type checking during assignment
+            } satisfies Client; // Use satisfies for better type checking during assignment - Changed Parent to Client
         });
-        return { data: parentsList, error: null };
+        return { data: clientsList, error: null }; // Changed variable name
     } catch (error: any) {
-        console.error("Error fetching parents:", error);
+        console.error("Error fetching clients:", error); // Changed text
          if (error.code === 'permission-denied') {
-            return { data: [], error: "Немає дозволу на читання даних батьків." };
+            return { data: [], error: "Немає дозволу на читання даних клієнтів." }; // Changed text
         }
         if (error.code === 'unauthenticated') {
              return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
@@ -98,14 +98,14 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
         }
-        return { data: [], error: "Не вдалося завантажити дані батьків. Спробуйте оновити сторінку." };
+        return { data: [], error: "Не вдалося завантажити дані клієнтів. Спробуйте оновити сторінку." }; // Changed text
     }
 }
 
-export default async function ParentsPage() {
-  const { data: parents, error } = await getParents();
-  const dbConnectionFailed = !db; // Though getParents handles this, we double-check
-  const isDataEmpty = !error && parents.length === 0;
+export default async function ClientsPage() { // Renamed component
+  const { data: clients, error } = await getClients(); // Renamed function and variable
+  const dbConnectionFailed = !db; // Though getClients handles this, we double-check
+  const isDataEmpty = !error && clients.length === 0; // Changed variable
 
    const renderContent = () => {
          if (dbConnectionFailed) {
@@ -133,17 +133,17 @@ export default async function ParentsPage() {
                  <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertTitle>Немає даних</AlertTitle>
-                    <AlertDescription>Ще не додано жодного батька. Натисніть "Додати батька", щоб почати.</AlertDescription>
+                    <AlertDescription>Ще не додано жодного клієнта. Натисніть "Додати клієнта", щоб почати.</AlertDescription> {/* Changed text */}
                  </Alert>
              );
         }
-        if (parents.length > 0) {
-            // Pass parents data (with converted timestamps and children) to the table
-            return <ParentsDataTable columns={columns} data={parents} />;
+        if (clients.length > 0) { // Changed variable
+            // Pass clients data (with converted timestamps and children) to the table
+            return <ClientsDataTable columns={columns} data={clients} />; // Changed component and variable
         }
         // Fallback for unexpected states, potentially show loading or different error
-         // If not loading, not error, not empty, but still no parents, show loading as fallback
-         if (!error && !isDataEmpty && parents.length === 0) {
+         // If not loading, not error, not empty, but still no clients, show loading as fallback
+         if (!error && !isDataEmpty && clients.length === 0) { // Changed variable
             return <Loading />;
          }
 
@@ -154,8 +154,8 @@ export default async function ParentsPage() {
    return (
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Батьки</h1>
-        <AddParentDialog />
+        <h1 className="text-3xl font-bold">Клієнти</h1> {/* Changed text */}
+        <AddClientDialog /> {/* Changed component */}
       </div>
        {renderContent()}
     </div>

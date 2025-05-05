@@ -1,4 +1,4 @@
-// src/app/parents/_components/columns.tsx
+// src/app/clients/_components/columns.tsx
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,17 +17,17 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip components
 
-import { Parent, Child } from "../types"; // Adjust the import path as necessary
-import { DeleteParentDialog } from "./delete-parent-dialog";
-import { EditParentDialog } from "./edit-parent-dialog";
+import { Client, Child } from "../types"; // Adjust the import path as necessary - Changed Parent to Client
+import { DeleteClientDialog } from "./delete-client-dialog"; // Changed from DeleteParentDialog
+import { EditClientDialog } from "./edit-client-dialog"; // Changed from EditParentDialog
 import { AddChildDialog } from "./add-child-dialog"; // Import Add Child Dialog
 import { RemoveChildDialog } from "./remove-child-dialog"; // Import Remove Child Dialog
 
 
 // Helper component for the Children cell
-const ChildrenCell = ({ row }: { row: { original: Parent } }) => {
-  const parent = row.original;
-  const children = parent.children || [];
+const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Parent to Client
+  const client = row.original; // Changed parent to client
+  const children = client.children || [];
   const [isAddChildDialogOpen, setIsAddChildDialogOpen] = useState(false);
   const [childToRemove, setChildToRemove] = useState<Child | null>(null);
 
@@ -72,19 +72,19 @@ const ChildrenCell = ({ row }: { row: { original: Parent } }) => {
                 </Button>
              </TooltipTrigger>
                 <TooltipContent>
-                    <p>Додати дитину до {parent.firstName} {parent.lastName}</p>
+                    <p>Додати дитину до {client.firstName} {client.lastName}</p> {/* Changed parent to client */}
                 </TooltipContent>
            </Tooltip>
 
           {/* Render Dialogs */}
           <AddChildDialog
-            parentId={parent.id}
+            clientId={client.id} // Changed parentId to clientId
             isOpen={isAddChildDialogOpen}
             onOpenChange={setIsAddChildDialogOpen}
           />
           {childToRemove && (
             <RemoveChildDialog
-              parentId={parent.id}
+              clientId={client.id} // Changed parentId to clientId
               childToRemove={childToRemove}
               isOpen={!!childToRemove}
               onOpenChange={(open) => {
@@ -98,7 +98,7 @@ const ChildrenCell = ({ row }: { row: { original: Parent } }) => {
 };
 
 
-export const columns: ColumnDef<Parent>[] = [
+export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
   {
     accessorKey: "firstName",
     header: ({ column }) => {
@@ -167,7 +167,7 @@ export const columns: ColumnDef<Parent>[] = [
   {
     id: "actions",
     cell: function Cell({ row }) {
-      const parent = row.original;
+      const client = row.original; // Changed parent to client
       const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
@@ -182,8 +182,8 @@ export const columns: ColumnDef<Parent>[] = [
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Дії</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => navigator.clipboard.writeText(parent.id)}>
-                Копіювати ID батька
+              <DropdownMenuItem onClick={() => navigator.clipboard.writeText(client.id)}> {/* Changed parent to client */}
+                Копіювати ID клієнта {/* Changed text */}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
@@ -199,14 +199,14 @@ export const columns: ColumnDef<Parent>[] = [
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <EditParentDialog
-             parent={parent}
+          <EditClientDialog // Changed from EditParentDialog
+             client={client} // Changed parent to client
              isOpen={isEditDialogOpen}
              onOpenChange={setIsEditDialogOpen}
            />
-          <DeleteParentDialog
-            parentId={parent.id}
-            parentName={`${parent.firstName} ${parent.lastName}`}
+          <DeleteClientDialog // Changed from DeleteParentDialog
+            clientId={client.id} // Changed parentId to clientId
+            clientName={`${client.firstName} ${client.lastName}`} // Changed parentName to clientName
             isOpen={isDeleteDialogOpen}
             onOpenChange={setIsDeleteDialogOpen}
           />

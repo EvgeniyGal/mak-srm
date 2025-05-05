@@ -1,4 +1,4 @@
-// src/app/parents/_components/remove-child-dialog.tsx
+// src/app/clients/_components/remove-child-dialog.tsx
 "use client";
 
 import { useState } from "react";
@@ -17,17 +17,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import type { Child, Parent } from "../types";
+import type { Child, Client } from "../types"; // Changed Parent to Client
+import { Timestamp } from "firebase/firestore"; // Ensure Timestamp is imported
 
 interface RemoveChildDialogProps {
-  parentId: string;
+  clientId: string; // Changed from parentId
   childToRemove: Child;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 export function RemoveChildDialog({
-  parentId,
+  clientId, // Changed prop name
   childToRemove,
   isOpen,
   onOpenChange,
@@ -38,7 +39,7 @@ export function RemoveChildDialog({
 
   async function handleRemove() {
     setIsDeleting(true);
-    console.log("Attempting to remove child:", childToRemove.id, "from parent:", parentId);
+    console.log("Attempting to remove child:", childToRemove.id, "from client:", clientId); // Changed text and variable
 
     if (!db) {
       console.error("Firestore DB instance is not available.");
@@ -52,16 +53,16 @@ export function RemoveChildDialog({
     }
 
     try {
-      const parentRef = doc(db, "parents", parentId);
+      const clientRef = doc(db, "clients", clientId); // Changed collection name and variable
 
       // Use arrayRemove to remove the specific child object
       // Firestore matches the exact object, ensure childToRemove has the correct structure
-      await updateDoc(parentRef, {
+      await updateDoc(clientRef, {
         children: arrayRemove(childToRemove),
         updatedAt: Timestamp.now(),
       });
 
-      console.log("Child removed successfully from parent:", parentId);
+      console.log("Child removed successfully from client:", clientId); // Changed text and variable
 
       onOpenChange(false); // Close dialog on success
       toast({
@@ -74,7 +75,7 @@ export function RemoveChildDialog({
     } catch (error) {
       console.error("Не вдалося видалити дитину:", error);
       // Firestore might have issues matching the object exactly if it was modified elsewhere.
-      // Fetching the parent doc and manually filtering might be a fallback.
+      // Fetching the client doc and manually filtering might be a fallback.
       toast({
         title: "Помилка",
         description: "Не вдалося видалити дитину. Можливо, дані застаріли. Спробуйте оновити сторінку.",
@@ -94,7 +95,7 @@ export function RemoveChildDialog({
             {isDbAvailable ? (
               <>
                 Ця дія видалить запис дитини{" "}
-                <strong>{childToRemove.firstName}</strong> з цього батька.
+                <strong>{childToRemove.firstName}</strong> з цього клієнта. {/* Changed text */}
                 Цю дію неможливо скасувати.
               </>
             ) : (
@@ -124,6 +125,3 @@ export function RemoveChildDialog({
     </AlertDialog>
   );
 }
-
-// Add Timestamp import if not already present
-import { Timestamp } from "firebase/firestore";

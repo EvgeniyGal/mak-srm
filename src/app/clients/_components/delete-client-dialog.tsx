@@ -1,3 +1,4 @@
+// src/app/clients/_components/delete-client-dialog.tsx
 "use client";
 
 import { useState } from "react";
@@ -17,28 +18,28 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-// import { deleteParentAction } from "../actions"; // Assuming server action
+// import { deleteClientAction } from "../actions"; // Assuming server action
 
-interface DeleteParentDialogProps {
-  parentId: string;
-  parentName: string;
+interface DeleteClientDialogProps { // Renamed interface
+  clientId: string; // Changed from parentId
+  clientName: string; // Changed from parentName
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DeleteParentDialog({
-  parentId,
-  parentName,
+export function DeleteClientDialog({ // Renamed component
+  clientId, // Changed prop name
+  clientName, // Changed prop name
   isOpen,
   onOpenChange,
-}: DeleteParentDialogProps) {
+}: DeleteClientDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
    const isDbAvailable = !!db; // Check if db is initialized
 
   async function handleDelete() {
     setIsDeleting(true);
-    console.log("Attempting to delete parent:", parentId);
+    console.log("Attempting to delete client:", clientId); // Changed text and variable
 
      if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -51,26 +52,26 @@ export function DeleteParentDialog({
         return;
      }
 
-     // TODO: Implement Server Action for deleting parent
+     // TODO: Implement Server Action for deleting client
      // For now, client-side delete for demonstration (not recommended for production)
     try {
-       const parentRef = doc(db, "parents", parentId);
-       await deleteDoc(parentRef);
-       console.log("Parent deleted successfully");
+       const clientRef = doc(db, "clients", clientId); // Changed collection name and variable
+       await deleteDoc(clientRef);
+       console.log("Client deleted successfully"); // Changed text
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Батька видалено",
-        description: `${parentName} успішно видалено.`,
+        title: "Клієнта видалено", // Changed text
+        description: `${clientName} успішно видалено.`, // Changed variable
          variant: "default",
       });
        // Consider revalidating data or using real-time listeners
        window.location.reload(); // Simple refresh for now
     } catch (error) {
-      console.error("Не вдалося видалити батька:", error);
+      console.error("Не вдалося видалити клієнта:", error); // Changed text
       toast({
         title: "Помилка",
-        description: "Не вдалося видалити батька. Будь ласка, спробуйте ще раз.",
+        description: "Не вдалося видалити клієнта. Будь ласка, спробуйте ще раз.", // Changed text
         variant: "destructive",
       });
     } finally {
@@ -86,8 +87,8 @@ export function DeleteParentDialog({
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить запис батька{" "}
-                 <strong>{parentName}</strong> та видалить їхні дані з наших серверів.
+                 Цю дію неможливо скасувати. Це назавжди видалить запис клієнта{" "} {/* Changed text */}
+                 <strong>{clientName}</strong> та видалить їхні дані з наших серверів. {/* Changed variable */}
                  Пов'язані записи дітей потрібно буде обробити окремо. {/* Clarification */}
                </>
              ) : (
@@ -108,7 +109,7 @@ export function DeleteParentDialog({
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити батька
+                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити клієнта {/* Changed text */}
               </>
             )}
           </AlertDialogAction>

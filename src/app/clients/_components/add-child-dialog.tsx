@@ -1,4 +1,4 @@
-// src/app/parents/_components/add-child-dialog.tsx
+// src/app/clients/_components/add-child-dialog.tsx
 "use client";
 
 import { useState } from "react";
@@ -34,12 +34,12 @@ import { uk } from 'date-fns/locale'; // Import Ukrainian locale
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { childSchema, type ChildInput } from "@/lib/validators"; // Use the embedded child schema
-import type { Parent } from "../types"; // Import Parent type to read existing children
+import type { Client } from "../types"; // Import Client type
 import { z } from 'zod'; // Import z
 
 
 interface AddChildDialogProps {
-  parentId: string;
+  clientId: string; // Changed from parentId
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -53,7 +53,7 @@ const addChildFormSchema = childSchema.omit({ id: true }).extend({
 });
 
 
-export function AddChildDialog({ parentId, isOpen, onOpenChange }: AddChildDialogProps) {
+export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialogProps) { // Changed from parentId
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const isDbAvailable = !!db;
@@ -83,7 +83,7 @@ export function AddChildDialog({ parentId, isOpen, onOpenChange }: AddChildDialo
     }
 
     try {
-      const parentRef = doc(db, "parents", parentId);
+      const clientRef = doc(db, "clients", clientId); // Changed from 'parents' to 'clients', parentId to clientId
 
       // Generate a unique ID for the new child (e.g., timestamp + random string)
       const newChildId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -96,12 +96,12 @@ export function AddChildDialog({ parentId, isOpen, onOpenChange }: AddChildDialo
         dob: values.dob ? format(values.dob, 'yyyy-MM-dd') : undefined,
       };
 
-      await updateDoc(parentRef, {
+      await updateDoc(clientRef, { // Changed clientRef
         children: arrayUnion(newChildData), // Add the new child object to the array
         updatedAt: Timestamp.now(),
       });
 
-      console.log("Child added successfully to parent:", parentId);
+      console.log("Child added successfully to client:", clientId); // Changed from parent to client
 
       form.reset();
       onOpenChange(false);

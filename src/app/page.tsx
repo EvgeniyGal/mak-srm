@@ -4,15 +4,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Baby, Activity, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
-import type { Parent } from "./parents/types"; // Import Parent type
+import type { Client } from "./clients/types"; // Import Client type (changed from Parent)
 import { formatDistanceToNow } from 'date-fns';
 import { uk } from 'date-fns/locale';
 
 interface DashboardData {
-  parentCount: number;
+  clientCount: number; // Changed from parentCount
   childCount: number;
   upcomingActivities: number; // Keep as placeholder for now
-  recentParents: Parent[];
+  recentClients: Client[]; // Changed from recentParents
 }
 
 // Helper to safely parse string date back to Date object
@@ -34,26 +34,26 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
   }
 
   try {
-    const parentsCol = collection(db, 'parents');
+    const clientsCol = collection(db, 'clients'); // Changed from 'parents'
 
-    // 1. Get Parent Count
-    const parentCountSnapshot = await getCountFromServer(parentsCol);
-    const parentCount = parentCountSnapshot.data().count;
+    // 1. Get Client Count
+    const clientCountSnapshot = await getCountFromServer(clientsCol); // Changed variable name
+    const clientCount = clientCountSnapshot.data().count; // Changed variable name
 
-    // 2. Get Child Count (by fetching all parents and summing children arrays)
-    const parentsSnapshot = await getDocs(parentsCol);
+    // 2. Get Child Count (by fetching all clients and summing children arrays)
+    const clientsSnapshot = await getDocs(clientsCol); // Changed variable name
     let childCount = 0;
-    parentsSnapshot.docs.forEach(doc => {
+    clientsSnapshot.docs.forEach(doc => { // Changed variable name
       const data = doc.data();
       if (data.children && Array.isArray(data.children)) {
         childCount += data.children.length;
       }
     });
 
-    // 3. Get Recent Activity (last 3 updated/created parents)
-    const recentQuery = query(parentsCol, orderBy("updatedAt", "desc"), limit(3));
+    // 3. Get Recent Activity (last 3 updated/created clients)
+    const recentQuery = query(clientsCol, orderBy("updatedAt", "desc"), limit(3)); // Changed collection variable
     const recentSnapshot = await getDocs(recentQuery);
-    const recentParents = recentSnapshot.docs.map(doc => {
+    const recentClients = recentSnapshot.docs.map(doc => { // Changed variable name
         const data = doc.data();
         // Ensure timestamps are handled correctly if they exist and are strings
         // Convert back to Date objects for distance calculation
@@ -71,7 +71,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             // Keep original string format if needed elsewhere, or use Date objects directly
             createdAt: createdAtDate, // Use Date object
             updatedAt: updatedAtDate, // Use Date object
-        } as Parent; // Asserting the type after transformation
+        } as Client; // Asserting the type after transformation - Changed Parent to Client
     });
 
 
@@ -79,7 +79,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     const upcomingActivities = 0; // Replace with real data when available
 
     return {
-      data: { parentCount, childCount, upcomingActivities, recentParents },
+      data: { clientCount, childCount, upcomingActivities, recentClients }, // Changed parentCount, recentParents
       error: null
     };
 
@@ -127,20 +127,20 @@ export default async function DashboardPage() {
      }
 
      // Data is available
-     const { parentCount, childCount, upcomingActivities, recentParents } = data;
+     const { clientCount, childCount, upcomingActivities, recentClients } = data; // Changed parentCount, recentParents
 
      return (
        <>
          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
            <Card>
              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-               <CardTitle className="text-sm font-medium">Всього батьків</CardTitle>
+               <CardTitle className="text-sm font-medium">Всього клієнтів</CardTitle> {/* Changed text */}
                <Users className="h-4 w-4 text-muted-foreground" />
              </CardHeader>
              <CardContent>
-               <div className="text-2xl font-bold">{parentCount}</div>
+               <div className="text-2xl font-bold">{clientCount}</div> {/* Changed variable */}
                <p className="text-xs text-muted-foreground">
-                 Зареєстровані батьки в системі
+                 Зареєстровані клієнти в системі {/* Changed text */}
                </p>
              </CardContent>
            </Card>
@@ -152,7 +152,7 @@ export default async function DashboardPage() {
              <CardContent>
                <div className="text-2xl font-bold">{childCount}</div>
                <p className="text-xs text-muted-foreground">
-                 Діти, пов'язані з батьками
+                 Діти, пов'язані з клієнтами {/* Changed text */}
                </p>
              </CardContent>
            </Card>
@@ -175,14 +175,14 @@ export default async function DashboardPage() {
                <CardTitle>Остання активність</CardTitle>
             </CardHeader>
             <CardContent>
-               {recentParents.length > 0 ? (
+               {recentClients.length > 0 ? ( // Changed variable
                   <ul className="space-y-2 text-sm text-muted-foreground">
-                    {recentParents.map((parent) => (
-                      <li key={parent.id}>
-                         - Оновлено батька: {parent.firstName} {parent.lastName}
-                         {parent.updatedAt && (
+                    {recentClients.map((client) => ( // Changed variable
+                      <li key={client.id}> {/* Changed variable */}
+                         - Оновлено клієнта: {client.firstName} {client.lastName} {/* Changed text and variable */}
+                         {client.updatedAt && ( // Changed variable
                             <span className="ml-2 text-xs">
-                                ({formatDistanceToNow(parent.updatedAt, { addSuffix: true, locale: uk })})
+                                ({formatDistanceToNow(client.updatedAt, { addSuffix: true, locale: uk })}) {/* Changed variable */}
                             </span>
                          )}
                       </li>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 // Relaxed phone validation to allow more formats including '+' and spaces/hyphens
 const phoneRegex = /^\+?[0-9\s\-()]{10,}$/;
 
-// Schema for individual child object within the parent's children array
+// Schema for individual child object within the client's children array
 export const childSchema = z.object({
   id: z.string().min(1), // Require a unique ID for each child
   firstName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
@@ -16,7 +16,7 @@ export const childSchema = z.object({
 export type ChildInput = z.infer<typeof childSchema>;
 
 
-export const parentSchema = z.object({
+export const clientSchema = z.object({ // Renamed from parentSchema
   firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
   lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
   phone: z.string()
@@ -28,6 +28,6 @@ export const parentSchema = z.object({
   children: z.array(childSchema).optional().default([]), // Default to empty array
 });
 
-export type ParentInput = z.infer<typeof parentSchema>;
+export type ClientInput = z.infer<typeof clientSchema>; // Renamed from ParentInput
 
 // Note: The original childSchema (for a separate collection) is removed as children are now embedded.

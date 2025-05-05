@@ -1,3 +1,4 @@
+// src/app/clients/_components/clients-data-table.tsx
 "use client";
 
 import * as React from "react";
@@ -34,16 +35,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Parent } from "../types"; // Adjust the import path as necessary
+import { Client } from "../types"; // Adjust the import path as necessary - Changed Parent to Client
 
 
-interface ParentsDataTableProps {
-  columns: ColumnDef<Parent>[];
-  data: Parent[];
+interface ClientsDataTableProps { // Renamed interface
+  columns: ColumnDef<Client>[]; // Changed Parent to Client
+  data: Client[]; // Changed Parent to Client
 }
 
 // Define a custom global filter function
-const globalFilterFn: FilterFn<Parent> = (row, columnId, filterValue) => {
+const globalFilterFn: FilterFn<Client> = (row, columnId, filterValue) => { // Changed Parent to Client
   const value = filterValue.toLowerCase();
   const firstName = row.original.firstName?.toLowerCase() || '';
   const lastName = row.original.lastName?.toLowerCase() || '';
@@ -55,7 +56,7 @@ const globalFilterFn: FilterFn<Parent> = (row, columnId, filterValue) => {
 };
 
 
-export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
+export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // Renamed component
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   // const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({}); // Removed column visibility state
@@ -151,7 +152,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {table.getFilteredRowModel().rows.length} батьків.
+            Загалом {table.getFilteredRowModel().rows.length} клієнтів. {/* Changed text */}
         </div>
         <div className="space-x-2">
           <Button
