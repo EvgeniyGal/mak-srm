@@ -102,3 +102,32 @@ export const teacherSchema = z.object({
 });
 
 export type TeacherInput = z.infer<typeof teacherSchema>;
+
+
+// --- Schemas for Attendance ---
+
+// Schema for an Attendance Record (as stored in Firestore)
+export const attendanceRecordSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата повинна бути у форматі YYYY-MM-DD" }), // Storing date as YYYY-MM-DD string
+  classId: z.string().min(1, { message: "ID заняття обов'язковий" }),
+  className: z.string().min(1, { message: "Назва заняття обов'язкова" }),
+  childId: z.string().min(1, { message: "ID дитини обов'язковий" }),
+  childName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
+  clientId: z.string().min(1, { message: "ID клієнта обов'язковий" }),
+  // recordedAt will be added server-side or via Timestamp.now()
+});
+
+export type AttendanceRecordInput = z.infer<typeof attendanceRecordSchema>;
+
+// Schema specifically for the AddAttendanceDialog form
+export const addAttendanceFormSchema = z.object({
+  date: z.date({ required_error: "Дата обов'язкова" }), // Expecting a Date object from the picker
+  classId: z.string().min(1, { message: "Необхідно обрати заняття" }),
+  // Map where keys are child IDs and values are booleans indicating attendance
+  attendedChildren: z.record(z.boolean()).refine(
+    (val) => Object.values(val).some(Boolean), // Ensure at least one child is selected
+    { message: "Необхідно відмітити хоча б одну дитину" }
+  ),
+});
+
+export type AddAttendanceFormInput = z.infer<typeof addAttendanceFormSchema>;

@@ -13,7 +13,7 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { Home, Users, Club, BookOpen, BookUser } from 'lucide-react'; // Import BookUser icon
+import { Home, Users, Club, BookOpen, BookUser, UserCheck } from 'lucide-react'; // Import BookUser and UserCheck icon
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Toaster } from "@/components/ui/toaster"; // Import Toaster
