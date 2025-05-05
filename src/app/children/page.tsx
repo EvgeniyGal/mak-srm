@@ -15,14 +15,24 @@ export const metadata: Metadata = {
   title: "Діти - МАК клуб", // Updated title
 };
 
-// Helper to safely convert Firestore Timestamp or string to Date
-const ensureDate = (value: Timestamp | Date | string | undefined): Date | undefined => {
+// Helper to safely convert Firestore Timestamp or Date to Date object
+const ensureDate = (value: Timestamp | Date | undefined): Date | undefined => {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   if (value instanceof Timestamp) return value.toDate();
-  // Attempt to parse string, might need more robust parsing depending on format
-  const date = new Date(value);
-  return isNaN(date.getTime()) ? undefined : date;
+  return undefined; // Return undefined for invalid types or if conversion fails
+};
+
+// Helper to safely convert Firestore Timestamp or Date to ISO string
+const formatTimestamp = (value: Timestamp | Date | undefined): string | undefined => {
+  if (!value) return undefined;
+  try {
+    const date = value instanceof Timestamp ? value.toDate() : value;
+    return date.toISOString(); // Convert to ISO string for serialization
+  } catch (e) {
+    console.error("Error converting timestamp:", e);
+    return undefined;
+  }
 };
 
 
@@ -33,26 +43,32 @@ async function getChildren(): Promise<{ data: Child[], error: string | null }> {
     }
     try {
         const childrenCol = collection(db, 'children');
-        // Order by first name, case-insensitive might require more complex querying or client-side sort
+        // Order by first name
         const q = query(childrenCol, orderBy('firstName', 'asc'));
         const childrenSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
         const childrenList = childrenSnapshot.docs.map(doc => {
             const data = doc.data();
-            const rawDob = ensureDate(data.dob); // Convert Timestamp to Date
-            const dobFormatted = rawDob ? format(rawDob, 'PPP', { locale: uk }) : 'N/A'; // Format for display
+            const rawDobDate = ensureDate(data.dob); // Convert Timestamp/Date to Date object for manipulation/editing
+            const dobFormattedString = rawDobDate ? format(rawDobDate, 'PPP', { locale: uk }) : 'N/A'; // Format for display
+
+            // Convert timestamps to strings for client component compatibility
+            const createdAtString = formatTimestamp(data.createdAt);
+            const updatedAtString = formatTimestamp(data.updatedAt);
 
             return {
                 id: doc.id,
                 firstName: data.firstName || 'N/A',
-                dob: dobFormatted, // Formatted string for display in table
-                rawDob: rawDob, // Raw Date object for editing
+                // Pass both formatted string and Date object to client.
+                // 'dob' for display, 'rawDob' for editing logic.
+                dob: dobFormattedString, // Formatted string for display
+                rawDob: rawDobDate, // Date object for editing/sorting
                 comment: data.comment || '',
                 parentIds: data.parentIds || [],
                 parentCount: data.parentIds?.length || 0, // Calculate parent count
-                createdAt: data.createdAt, // Keep original timestamps if needed
-                updatedAt: data.updatedAt,
-            } as Child; // Cast to Child, dob here is the formatted string
+                createdAt: createdAtString, // Pass string version
+                updatedAt: updatedAtString, // Pass string version
+            } satisfies Child; // Use satisfies for better type checking
         });
         return { data: childrenList, error: null };
     } catch (error: any) {
@@ -62,6 +78,9 @@ async function getChildren(): Promise<{ data: Child[], error: string | null }> {
         }
         if (error.code === 'unauthenticated') {
              return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+        }
+         if (error.code === 'invalid-argument' && error.message.includes('index')) {
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
         }
         return { data: [], error: "Не вдалося завантажити дані дітей. Спробуйте оновити сторінку." };
     }
@@ -103,7 +122,7 @@ export default async function ChildrenPage() {
              );
         }
         if (children.length > 0) {
-            // Pass children data (with formatted dob) to the table
+            // Pass children data (with formatted dob string and rawDob Date) to the table
             return <ChildrenDataTable columns={columns} data={children} />;
         }
         // Fallback for unexpected states, potentially show loading or different error

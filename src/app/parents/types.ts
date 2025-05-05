@@ -9,6 +9,6 @@ export interface Parent extends DocumentData {
     comment?: string;
     childrenIds?: string[];
     childrenCount?: number; // Calculated field for display
-    createdAt?: Timestamp;
-    updatedAt?: Timestamp;
+    createdAt?: string; // Changed from Timestamp to string for client component compatibility
+    updatedAt?: string; // Changed from Timestamp to string for client component compatibility
 }

@@ -22,14 +22,16 @@ export const metadata: Metadata = {
   title: "Батьки - МАК клуб", // Updated title
 };
 
-// Helper to safely convert Firestore Timestamp or string to Date
-const ensureTimestamp = (value: Timestamp | Date | string | undefined): Timestamp | undefined => {
+// Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
+const formatTimestamp = (value: Timestamp | Date | undefined): string | undefined => {
   if (!value) return undefined;
-  if (value instanceof Timestamp) return value;
-  if (value instanceof Date) return Timestamp.fromDate(value);
-  // Attempt to parse string - be cautious, this might fail for non-standard formats
-  const date = new Date(value);
-  return isNaN(date.getTime()) ? undefined : Timestamp.fromDate(date);
+  try {
+    const date = value instanceof Timestamp ? value.toDate() : value;
+    return date.toISOString(); // Convert to ISO string for serialization
+  } catch (e) {
+    console.error("Error converting timestamp:", e);
+    return undefined;
+  }
 };
 
 
@@ -47,6 +49,11 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
         const parentsList = parentsSnapshot.docs.map(doc => {
             const data = doc.data();
 
+            // Convert timestamps to strings for client component compatibility
+            const createdAtString = formatTimestamp(data.createdAt);
+            const updatedAtString = formatTimestamp(data.updatedAt);
+
+
             return {
                 id: doc.id,
                 firstName: data.firstName || 'N/A',
@@ -56,9 +63,9 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
                 comment: data.comment || '',
                 childrenIds: data.childrenIds || [],
                 childrenCount: data.childrenIds?.length || 0, // Calculate children count
-                createdAt: ensureTimestamp(data.createdAt), // Ensure it's a Timestamp or undefined
-                updatedAt: ensureTimestamp(data.updatedAt),
-            } as Parent; // Cast to Parent
+                createdAt: createdAtString, // Pass string version
+                updatedAt: updatedAtString, // Pass string version
+            } satisfies Parent; // Use satisfies for better type checking during assignment
         });
         return { data: parentsList, error: null };
     } catch (error: any) {
@@ -113,7 +120,7 @@ export default async function ParentsPage() {
              );
         }
         if (parents.length > 0) {
-            // Pass parents data to the table
+            // Pass parents data (with converted timestamps) to the table
             return <ParentsDataTable columns={columns} data={parents} />;
         }
         // Fallback for unexpected states, potentially show loading or different error

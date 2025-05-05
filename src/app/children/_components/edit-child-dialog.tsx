@@ -41,17 +41,18 @@ import type { Child } from "../types";
 // import { updateChildAction } from "../actions"; // Assuming server action
 
 interface EditChildDialogProps {
-  child: Child; // Expecting dob as a string (formatted) or Date (from initial load/edit state)
+  // Expecting child object where child.rawDob is the Date object
+  child: Child;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-// Helper to safely convert to Date
+// Helper to safely convert to Date - primarily for fallback if rawDob is missing/invalid
 const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefined => {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   if (value instanceof Timestamp) return value.toDate();
-  // Attempt to parse string, might need more robust parsing depending on format
+  // Attempt to parse string, this might need robust ISO string parsing
   const date = new Date(value);
   return isNaN(date.getTime()) ? undefined : date;
 };
@@ -59,15 +60,16 @@ const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefi
 
 export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialogProps) {
   const { toast } = useToast();
-  const initialDobDate = ensureDate(child.rawDob || child.dob); // Use rawDob first
+  // Prioritize rawDob as it's passed as Date object from server
+  const initialDobDate = child.rawDob instanceof Date ? child.rawDob : undefined;
   const isDbAvailable = !!db; // Check if db is initialized
 
   const form = useForm<ChildInput>({
     resolver: zodResolver(childSchema),
-    // Initialize with child data, ensuring dob is a Date object
+    // Initialize with child data, using the Date object from rawDob
     defaultValues: {
       firstName: child.firstName,
-      dob: initialDobDate, // Use the safely converted date
+      dob: initialDobDate, // Use the Date object directly
       comment: child.comment ?? "",
       parentIds: child.parentIds ?? [],
     },
@@ -76,19 +78,20 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
    // Reset form when the child data changes or dialog opens
    useEffect(() => {
     if (isOpen) {
-        const dobDate = ensureDate(child.rawDob || child.dob);
-       if (dobDate && !isNaN(dobDate.getTime())) { // Check if the date is valid
+       // Use rawDob directly as it should be a Date object
+       const dobDate = child.rawDob instanceof Date ? child.rawDob : undefined;
+       if (dobDate) { // Check if the date is valid
             form.reset({
                 firstName: child.firstName,
-                dob: dobDate,
+                dob: dobDate, // Use the Date object
                 comment: child.comment ?? "",
                 parentIds: child.parentIds ?? [],
             });
        } else {
-           console.error("Invalid date provided for child:", child.firstName, child.rawDob, child.dob);
+           console.error("Invalid or missing date (rawDob) for child:", child.firstName, child.rawDob);
              form.reset({
                 firstName: child.firstName,
-                dob: undefined, // Reset to undefined if date is invalid
+                dob: undefined, // Reset to undefined if date is invalid/missing
                 comment: child.comment ?? "",
                 parentIds: child.parentIds ?? [],
             });
@@ -100,6 +103,15 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
 
   async function onSubmit(values: ChildInput) {
      console.log("Submitting updated values:", values);
+
+     if (!values.dob) { // Extra check for safety
+         toast({
+            title: "Помилка",
+            description: "Дата народження обов'язкова.",
+            variant: "destructive",
+        });
+        return;
+     }
 
      if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -117,13 +129,20 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
         dob: Timestamp.fromDate(values.dob), // Convert to Timestamp
         updatedAt: Timestamp.now(), // Add an update timestamp
      };
+      // Remove rawDob before submitting to Firestore if it exists
+      delete submitData.rawDob;
       console.log("Data to submit:", submitData);
+
 
      // TODO: Implement Server Action for updating child
      // For now, client-side update for demonstration (not recommended for production)
      try {
         const childRef = doc(db, "children", child.id);
-        await updateDoc(childRef, submitData);
+        // Ensure we only pass valid fields to updateDoc
+        const validSubmitData = Object.fromEntries(
+            Object.entries(submitData).filter(([_, v]) => v !== undefined)
+        );
+        await updateDoc(childRef, validSubmitData);
         console.log("Child updated successfully");
 
         onOpenChange(false); // Close dialog on success
@@ -187,8 +206,10 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                                 "w-full pl-3 text-left font-normal",
                                 !field.value && "text-muted-foreground"
                             )}
+                             // Disable if the date field has an error or is invalid
+                            disabled={!!form.getFieldState('dob').error || !field.value}
                             >
-                            {field.value ? (
+                            {field.value instanceof Date && !isNaN(field.value.getTime()) ? (
                                 format(field.value, "PPP", { locale: uk }) // Format the Date object
                             ) : (
                                 <span>Виберіть дату</span>
@@ -200,8 +221,9 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                         <PopoverContent className="w-auto p-0" align="start">
                         <Calendar
                             mode="single"
-                            selected={field.value} // Pass the Date object
-                            onSelect={field.onChange} // Receives a Date object
+                            // Ensure selected is a Date object or undefined
+                            selected={field.value instanceof Date ? field.value : undefined}
+                            onSelect={(date) => field.onChange(date)} // Receives a Date object or undefined
                             disabled={(date) =>
                             date > new Date() || date < new Date("1900-01-01")
                             }
@@ -221,7 +243,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                     <FormItem>
                     <FormLabel>Коментар (необов'язково)</FormLabel>
                     <FormControl>
-                        <Textarea placeholder="Будь-які нотатки про дитину..." {...field} />
+                        <Textarea placeholder="Будь-які нотатки про дитину..." {...field} value={field.value ?? ''}/>
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -232,7 +254,7 @@ export function EditChildDialog({ child, isOpen, onOpenChange }: EditChildDialog
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     Скасувати
                 </Button>
-                <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
+                <Button type="submit" disabled={isSubmitting || !isDbAvailable || !form.formState.isValid}>
                     {isSubmitting ? (
                     <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...

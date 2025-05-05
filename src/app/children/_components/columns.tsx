@@ -21,11 +21,13 @@ import { DeleteChildDialog } from "./delete-child-dialog";
 import { EditChildDialog } from "./edit-child-dialog";
 import { useState } from 'react';
 
-// Helper to safely convert to Date (moved here for consistency or keep in utils)
+// Helper to safely convert Date | Timestamp | string | undefined to Date | undefined
+// Now primarily used inside EditChildDialog, kept here if needed elsewhere.
 const ensureDate = (value: Date | Timestamp | string | undefined): Date | undefined => {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   if (value instanceof Timestamp) return value.toDate();
+  // Attempt to parse string only if necessary, but rely on rawDob mostly
   const date = new Date(value);
   return isNaN(date.getTime()) ? undefined : date;
 };
@@ -70,7 +72,10 @@ export const columns: ColumnDef<Child>[] = [
      cell: ({ row }) => <div className="pl-4">{row.getValue("firstName")}</div>,
   },
   {
-    accessorKey: "dob", // This now holds the pre-formatted string from page.tsx
+    // accessorKey: "dob", // Accessor points to the formatted string for display
+    // Use accessorFn to get the formatted string for display
+     accessorFn: row => row.dob, // dob is the formatted string from page.tsx
+     id: 'dob', // Explicit ID is good practice when using accessorFn
     header: ({ column }) => {
       return (
         <Button
@@ -83,12 +88,13 @@ export const columns: ColumnDef<Child>[] = [
       );
     },
     cell: ({ row }) => {
-      // Value is pre-formatted string from page.tsx
+      // Value is the formatted string from the accessorFn
       const dobFormatted = row.getValue("dob");
       return <div className="pl-4">{dobFormatted as string}</div>;
     },
-    // Sorting might need custom logic if based on rawDob
+    // Sorting should use the raw Date object
     sortingFn: (rowA, rowB, columnId) => {
+       // Use rawDob which is the Date object passed from page.tsx
        const dateA = rowA.original.rawDob;
        const dateB = rowB.original.rawDob;
        if (!dateA && !dateB) return 0;
@@ -118,13 +124,14 @@ export const columns: ColumnDef<Child>[] = [
       const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-       // Ensure rawDob (which should be a Date object from page.tsx) is valid for the edit form
-       const dobForEdit = child.rawDob instanceof Date ? child.rawDob : undefined;
+       // Use rawDob (which is a Date object) for the edit form.
+       const dobForEdit = child.rawDob;
 
        // Prepare the data for the Edit dialog, ensuring dob is a Date
         const childForEdit = {
             ...child,
-            dob: dobForEdit, // Pass the Date object
+            // rawDob is already a Date or undefined, pass it directly
+            // The Edit dialog's internal logic handles the Date object.
         };
 
 
@@ -143,9 +150,10 @@ export const columns: ColumnDef<Child>[] = [
                 Копіювати ID дитини
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)} disabled={!dobForEdit}>
+               {/* Disable edit button if rawDob is not a valid Date */}
+               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)} disabled={!dobForEdit || !(dobForEdit instanceof Date)}>
                  <Pencil className="mr-2 h-4 w-4" />
-                 Редагувати { !dobForEdit ? '(Помилка дати)' : '' }
+                 Редагувати { (!dobForEdit || !(dobForEdit instanceof Date)) ? '(Помилка дати)' : '' }
                </DropdownMenuItem>
                <DropdownMenuItem
                  onClick={() => setIsDeleteDialogOpen(true)}
@@ -156,10 +164,10 @@ export const columns: ColumnDef<Child>[] = [
                </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Pass the prepared child object with Date dob */}
-           {dobForEdit && (
+          {/* Pass the prepared child object, EditChildDialog expects rawDob as Date */}
+           {dobForEdit instanceof Date && (
                 <EditChildDialog
-                    child={childForEdit as Child & { dob: Date }} // Assert dob is Date
+                    child={childForEdit} // Pass the whole object, EditChildDialog uses child.rawDob
                     isOpen={isEditDialogOpen}
                     onOpenChange={setIsEditDialogOpen}
                 />
