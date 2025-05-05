@@ -200,7 +200,7 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
                {todayTotalAttendanceCount > 0 ? (
-                 <Accordion type="single" collapsible className="w-full">
+                 <Accordion type="single" collapsible className="w-full pt-4"> {/* Added pt-4 here */}
                     {/* Sort classes alphabetically before mapping */}
                     {Object.entries(todayAttendanceGrouped).sort(([a], [b]) => a.localeCompare(b)).map(([className, { records, count }]) => (
                          <AccordionItem value={className} key={className}>
