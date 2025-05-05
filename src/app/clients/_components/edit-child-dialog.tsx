@@ -55,6 +55,8 @@ export function EditChildDialog({ clientId, childToEdit, isOpen, onOpenChange }:
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const isDbAvailable = !!db;
+  const currentYear = new Date().getFullYear();
+
 
   const form = useForm<EditChildFormInput>({
     resolver: zodResolver(editChildFormSchema),
@@ -207,10 +209,13 @@ export function EditChildDialog({ clientId, childToEdit, isOpen, onOpenChange }:
                             <PopoverContent className="w-auto p-0" align="start">
                             <Calendar
                                 mode="single"
+                                captionLayout="dropdown-buttons"
+                                fromYear={currentYear - 20} // Allow selecting ~20 years back
+                                toYear={currentYear} // Up to the current year
                                 selected={field.value}
                                 onSelect={field.onChange}
                                 disabled={(date) =>
-                                date > new Date() || date < new Date("1900-01-01")
+                                date > new Date() || date < new Date("2000-01-01")
                                 }
                                 initialFocus
                                 locale={uk}
