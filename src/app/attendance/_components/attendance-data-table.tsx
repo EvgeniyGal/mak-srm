@@ -279,4 +279,3 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
     </div>
   );
 }
-```

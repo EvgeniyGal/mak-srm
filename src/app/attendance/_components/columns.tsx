@@ -127,4 +127,3 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
      enableHiding: false,
   },
 ];
-```
