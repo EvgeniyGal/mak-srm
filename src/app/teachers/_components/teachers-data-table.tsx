@@ -40,11 +40,12 @@ const globalFilterFn: FilterFn<Teacher> = (row, columnId, filterValue) => {
   const lastName = row.original.lastName?.toLowerCase() || '';
   const email = row.original.email?.toLowerCase() || '';
   const phone = row.original.phone?.toLowerCase() || '';
-  const assignedClassesMatch = row.original.assignedClasses.some(
-    c => c.title.toLowerCase().includes(value)
-  );
+  // Removed filtering by assigned class title as it's not directly available
+  // const assignedClassesMatch = row.original.assignedClasses.some(
+  //   c => c.title.toLowerCase().includes(value) // c.title does not exist here anymore
+  // );
 
-  return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value) || assignedClassesMatch;
+  return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value); // Removed || assignedClassesMatch
 };
 
 // Function to get the correct Ukrainian plural form for "викладач"
@@ -90,7 +91,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
          <div className="relative flex-1">
              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтрувати за ім'ям, email, телефоном, класом..."
+              placeholder="Фільтрувати за ім'ям, email, телефоном..." // Updated placeholder
               value={globalFilter ?? ""}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10 max-w-sm"

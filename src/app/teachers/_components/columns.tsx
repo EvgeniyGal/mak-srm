@@ -48,15 +48,21 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
     const details: { title: string; id: string }[] = [];
 
     try {
-      const classPromises = assignedClassRefs.map(ref => getDoc(doc(db, 'classes', ref.classId)));
+      const classPromises = assignedClassRefs
+       .filter(ref => ref && typeof ref.classId === 'string' && ref.classId.trim() !== '') // Add safety check for valid classId
+       .map(ref => getDoc(doc(db, 'classes', ref.classId))); // Use ref.classId here
+
       const classDocs = await Promise.all(classPromises);
 
       classDocs.forEach((classDoc, index) => {
+        const originalRef = assignedClassRefs[index]; // Get original ref for ID
         if (classDoc.exists()) {
           const classData = classDoc.data() as Class;
           details.push({ title: classData.title, id: classDoc.id });
         } else {
-          details.push({ title: 'Невідомо', id: assignedClassRefs[index].classId }); // Handle case where class not found
+          // Use originalRef.classId here, ensure it's valid before using
+           const classId = originalRef && typeof originalRef.classId === 'string' ? originalRef.classId : `invalid-ref-${index}`;
+           details.push({ title: 'Невідомо', id: classId }); // Handle case where class not found
         }
       });
       setClassDetails(details);
