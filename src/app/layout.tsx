@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google'; // Using Inter as a standard sans-serif font
+import { Inter } from 'next/font/google';
 import './globals.css';
 import { cn } from '@/lib/utils';
 import {
@@ -13,17 +13,19 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { Home, Users, Club, BookOpen, BookUser, UserCheck, CreditCard } from 'lucide-react'; // Import CreditCard icon
+import { Club } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Toaster } from "@/components/ui/toaster"; // Import Toaster
-import { ClientSidebarMenu } from '@/components/client-sidebar-menu'; // Import the new client component
+import { Toaster } from "@/components/ui/toaster";
+import { ClientSidebarMenu } from '@/components/client-sidebar-menu';
+import { AuthProvider } from '@/components/auth-provider'; // Import AuthProvider
+import ProtectedLayout from '@/components/protected-layout'; // Import ProtectedLayout
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: 'МАК клуб CRM', // Updated title
-  description: 'CRM для дитячого клубу "МАК"', // Updated description
+  title: 'МАК клуб CRM',
+  description: 'CRM для дитячого клубу "МАК"',
 };
 
 export default function RootLayout({
@@ -39,29 +41,12 @@ export default function RootLayout({
           inter.variable
         )}
       >
-        <SidebarProvider>
-          <Sidebar>
-            <SidebarHeader className="p-4 flex items-center gap-2"> {/* Add flex and gap */}
-               <Club className="h-6 w-6 text-primary" /> {/* Add Club icon */}
-               <h2 className="text-xl font-semibold text-primary">МАК клуб</h2> {/* Renamed */}
-            </SidebarHeader>
-            <SidebarContent>
-               <ClientSidebarMenu /> {/* Use the client component for the menu */}
-            </SidebarContent>
-            {/* Optional Sidebar Footer */}
-          </Sidebar>
-          <SidebarInset>
-            <header className="flex items-center justify-between p-4 border-b">
-              <SidebarTrigger />
-              {/* Add Header Content Here if needed, like User Profile Dropdown */}
-              <div>{/* Placeholder for right side header content */}</div>
-            </header>
-            <main className="flex-1 p-4 md:p-6 lg:p-8">
-                {children}
-            </main>
-          </SidebarInset>
-        </SidebarProvider>
-        <Toaster /> {/* Add Toaster component here */}
+        <AuthProvider> {/* Wrap everything in AuthProvider */}
+           <ProtectedLayout> {/* This handles layout for authenticated/approved users */}
+              {children}
+           </ProtectedLayout>
+           <Toaster /> {/* Keep Toaster outside ProtectedLayout if needed globally */}
+        </AuthProvider>
       </body>
     </html>
   );

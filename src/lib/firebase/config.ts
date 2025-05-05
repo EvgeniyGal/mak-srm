@@ -1,11 +1,9 @@
 // src/lib/firebase/config.ts
-import { initializeApp, getApps, getApp } from "firebase/app";
+import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app"; // Import FirebaseApp type
 import { getFirestore } from "firebase/firestore";
-// import { getAuth } from "firebase/auth"; // If using Firebase Auth
-// import { getStorage } from "firebase/storage"; // If using Firebase Storage
+import { getAuth } from "firebase/auth"; // Import getAuth
 
 // Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -13,47 +11,43 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  // measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID // Optional
 };
 
-// Check if essential configuration is present, especially projectId
+// Check if essential configuration is present
 if (!firebaseConfig.projectId) {
   console.warn(
-    "Firebase projectId is missing. Please check your environment variables (NEXT_PUBLIC_FIREBASE_PROJECT_ID)."
+    "Firebase projectId is missing. Check NEXT_PUBLIC_FIREBASE_PROJECT_ID."
   );
 }
 if (!firebaseConfig.apiKey) {
    console.warn(
-    "Firebase apiKey is missing. Please check your environment variables (NEXT_PUBLIC_FIREBASE_API_KEY)."
+    "Firebase apiKey is missing. Check NEXT_PUBLIC_FIREBASE_API_KEY."
   );
 }
 
-
 // Initialize Firebase only if config seems plausible
-let app;
+let app: FirebaseApp | null = null; // Use FirebaseApp type
 let db: ReturnType<typeof getFirestore> | null = null;
-// let auth: ReturnType<typeof getAuth> | null = null; // If using Auth
-// let storage: ReturnType<typeof getStorage> | null = null; // If using Storage
+let auth: ReturnType<typeof getAuth> | null = null; // Declare auth variable
 
-
-// Only initialize if projectId is present
-if (firebaseConfig.projectId) {
+if (firebaseConfig.projectId && firebaseConfig.apiKey) { // Check for apiKey too
     try {
         app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
         db = getFirestore(app);
-        // auth = getAuth(app); // Initialize Auth if needed
-        // storage = getStorage(app); // Initialize Storage if needed
+        auth = getAuth(app); // Initialize Auth
         console.log("Firebase initialized successfully with projectId:", firebaseConfig.projectId);
     } catch (error) {
         console.error("Firebase initialization failed:", error);
-         // You might want to throw the error or handle it depending on your app's needs
-         // throw error;
+        app = null;
+        db = null;
+        auth = null;
     }
 } else {
-     console.error("Firebase could not be initialized due to missing projectId.");
-     // Handle the case where Firebase is not initialized, e.g., show an error message to the user
-     app = null; // Explicitly set app to null
+     console.error("Firebase could not be initialized due to missing projectId or apiKey.");
+     app = null;
+     db = null;
+     auth = null;
 }
 
-
-export { app, db};
+// Export initialized services
+export { app, db, auth }; // Export auth as well
