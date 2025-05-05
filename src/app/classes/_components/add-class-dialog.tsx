@@ -125,7 +125,7 @@ export function AddClassDialog() {
           <PlusCircle className="mr-2 h-4 w-4" /> Додати заняття
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md"> {/* Increased width slightly */}
+      <DialogContent className="sm:max-w-md"> {/* Use sm:max-w-md or sm:max-w-lg */}
         <DialogHeader>
           <DialogTitle>Додати нове заняття</DialogTitle>
           <DialogDescription>
@@ -136,46 +136,47 @@ export function AddClassDialog() {
         </DialogHeader>
         {isDbAvailable ? (
             <Form {...form}>
-            {/* Use overflow-y-auto on the form itself, controlling max height */}
-            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto"> {/* Removed pr-4 */}
+            {/* Use overflow-y-auto on a container div, adjust padding */}
+            <div className="max-h-[70vh] overflow-y-auto px-1 py-4"> {/* Added padding here */}
+              <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
                 <FormField
-                control={form.control}
-                name="title"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Назва заняття</FormLabel>
-                    <FormControl>
-                        <Input placeholder="Англійська для малюків" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                      <FormItem>
+                      <FormLabel>Назва заняття</FormLabel>
+                      <FormControl>
+                          <Input placeholder="Англійська для малюків" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      </FormItem>
+                  )}
                 />
                 <FormField
-                control={form.control}
-                name="capacity"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Місткість (макс. дітей)</FormLabel>
-                    <FormControl>
-                        <Input type="number" min="1" placeholder="10" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10) || 1)} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                  control={form.control}
+                  name="capacity"
+                  render={({ field }) => (
+                      <FormItem>
+                      <FormLabel>Місткість (макс. дітей)</FormLabel>
+                      <FormControl>
+                          <Input type="number" min="1" placeholder="10" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10) || 1)} />
+                      </FormControl>
+                      <FormMessage />
+                      </FormItem>
+                  )}
                 />
                 <FormField
-                control={form.control}
-                name="latency"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Тривалість</FormLabel>
-                    <FormControl>
-                        <Input placeholder="45 хвилин" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                  control={form.control}
+                  name="latency"
+                  render={({ field }) => (
+                      <FormItem>
+                      <FormLabel>Тривалість</FormLabel>
+                      <FormControl>
+                          <Input placeholder="45 хвилин" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      </FormItem>
+                  )}
                 />
 
                  {/* Schedule Field Array */}
@@ -243,25 +244,23 @@ export function AddClassDialog() {
                     </Button>
                  </div>
 
-
-                {/* Children are managed separately via ManageClassChildrenDialog */}
-
-                 {/* Make footer sticky within the scrollable area */}
-                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 border-t -mx-6 px-6"> {/* Adjust padding */}
-                <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                    Скасувати
-                </Button>
-                <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
-                    {isSubmitting ? (
-                    <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
-                    </>
-                    ) : (
-                    "Зберегти заняття"
-                    )}
-                </Button>
+                 {/* Footer should be outside the scrollable div, but inside the form */}
+                <DialogFooter className="mt-4 pt-4 border-t"> {/* Remove sticky, negative margins, adjust padding */}
+                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
+                      Скасувати
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
+                      {isSubmitting ? (
+                      <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                      </>
+                      ) : (
+                      "Зберегти заняття"
+                      )}
+                  </Button>
                 </DialogFooter>
-            </form>
+              </form>
+            </div>
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
