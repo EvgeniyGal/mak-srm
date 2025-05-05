@@ -116,12 +116,26 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
         const child = client?.children?.find(c => c.id === record.childId);
         const className = classInfo?.title || 'Невідоме заняття';
 
+        let dateString = record.date;
+        if (record.date instanceof Timestamp) { dateString = format(record.date.toDate(), 'yyyy-MM-dd'); }
+        else if (record.date instanceof Date) { dateString = format(record.date, 'yyyy-MM-dd'); }
+        else if (typeof record.date === 'string' && record.date.includes('T')) {
+            try { dateString = format(new Date(record.date), 'yyyy-MM-dd'); } catch { dateString = 'Invalid Date'; }
+        } else if (typeof dateString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+            console.warn(`Invalid date format for record ${record.id}:`, record.date);
+            dateString = 'Invalid Date';
+        }
+
         const recordWithDetails: AttendanceRecordWithDetails = {
-            ...record, // Spread the original record (IDs)
+            id: record.id,
+            date: dateString, // Ensure date is a string
+            classId: record.classId,
             className: className,
+            childId: record.childId,
             childName: child?.firstName || 'Невідома дитина',
             clientFirstName: client?.firstName || 'Невідомий',
             clientLastName: client?.lastName || 'Клієнт',
+            clientId: record.clientId,
             // Convert recordedAt timestamp if it exists
             recordedAt: record.recordedAt instanceof Timestamp ? record.recordedAt.toDate().toISOString() : undefined,
         };
@@ -158,7 +172,6 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
 
 // Function to get correct Ukrainian plural for 'дитина'
 function getChildPlural(count: number): string {
-    // ... (keep existing getChildPlural function)
     const num = Math.abs(count) % 100;
     const num1 = num % 10;
     if (num > 10 && num < 20) return "дітей";
@@ -194,7 +207,7 @@ export default async function DashboardPage() {
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                  <div className="flex-1">
                      <CardTitle>Відвідуваність сьогодні</CardTitle>
-                     <p className="text-sm text-muted-foreground"> Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
+                     <p className="text-sm text-muted-foreground mt-1"> Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
                  </div>
                 <UserCheck className="h-4 w-4 text-muted-foreground"/>
             </CardHeader>
