@@ -53,8 +53,9 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error
     }
     try {
         const attendanceCol = collection(db, 'attendance');
-        // Order by date descending, then perhaps by class name or child name
-        const q = query(attendanceCol, orderBy('date', 'desc'), orderBy('className', 'asc'));
+        // Order only by date descending to avoid needing a composite index for now.
+        // The ideal solution is to create the composite index in Firestore.
+        const q = query(attendanceCol, orderBy('date', 'desc'));
         const attendanceSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
         const attendanceList = attendanceSnapshot.docs.map(doc => {
@@ -100,6 +101,10 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error
         }
         if (error.code === 'unauthenticated') {
              return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+        }
+        if (error.code === 'failed-precondition' && error.message.includes('index')) {
+             // This specific error code often means a required index is missing.
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Будь ласка, створіть індекс у консолі Firebase (посилання може бути у консолі помилок)." };
         }
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
