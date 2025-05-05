@@ -17,11 +17,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip components
 
-import { Client, Child } from "../types"; // Adjust the import path as necessary - Changed Parent to Client
+import { Client, Child } from "../types"; // Changed Parent to Client
 import { DeleteClientDialog } from "./delete-client-dialog"; // Changed from DeleteParentDialog
 import { EditClientDialog } from "./edit-client-dialog"; // Changed from EditParentDialog
 import { AddChildDialog } from "./add-child-dialog"; // Import Add Child Dialog
 import { RemoveChildDialog } from "./remove-child-dialog"; // Import Remove Child Dialog
+import { EditChildDialog } from "./edit-child-dialog"; // Import Edit Child Dialog
 
 
 // Helper component for the Children cell
@@ -30,6 +31,7 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
   const children = client.children || [];
   const [isAddChildDialogOpen, setIsAddChildDialogOpen] = useState(false);
   const [childToRemove, setChildToRemove] = useState<Child | null>(null);
+  const [childToEdit, setChildToEdit] = useState<Child | null>(null); // State for editing
 
   return (
      <TooltipProvider delayDuration={100}>
@@ -38,22 +40,42 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
             children.map((child) => (
               <div key={child.id} className="flex items-center justify-between w-full group">
                 <span className="truncate mr-2 text-sm">{child.firstName}</span>
-                 <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                            onClick={() => setChildToRemove(child)}
-                            aria-label={`Видалити ${child.firstName}`}
-                        >
-                            <UserMinus className="h-4 w-4 text-destructive" />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p>Видалити {child.firstName}</p>
-                    </TooltipContent>
-                </Tooltip>
+                 <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                     {/* Edit Button */}
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() => setChildToEdit(child)}
+                                aria-label={`Редагувати ${child.firstName}`}
+                            >
+                                <Pencil className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Редагувати {child.firstName}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                    {/* Remove Button */}
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() => setChildToRemove(child)}
+                                aria-label={`Видалити ${child.firstName}`}
+                            >
+                                <UserMinus className="h-4 w-4 text-destructive" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>Видалити {child.firstName}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                 </div>
               </div>
             ))
           ) : (
@@ -92,6 +114,16 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
               }}
             />
           )}
+           {childToEdit && (
+             <EditChildDialog // Render Edit Dialog
+                clientId={client.id}
+                childToEdit={childToEdit}
+                isOpen={!!childToEdit}
+                onOpenChange={(open) => {
+                    if (!open) setChildToEdit(null);
+                }}
+             />
+           )}
         </div>
      </TooltipProvider>
   );
