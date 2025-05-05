@@ -99,40 +99,6 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
             />
          </div>
          {/* Removed DropdownMenu for column visibility */}
-        {/* <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="ml-auto">
-              Стовпці <ChevronDown className="ml-2 h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => {
-                 let headerText = column.id;
-                 if (column.id === 'firstName') headerText = "Ім'я";
-                 if (column.id === 'lastName') headerText = "Прізвище";
-                 if (column.id === 'phone') headerText = "Телефон";
-                 if (column.id === 'email') headerText = "Email";
-                 if (column.id === 'childrenCount') headerText = "Діти";
-                 if (column.id === 'comment') headerText = "Коментар";
-
-                return (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    className="capitalize"
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      column.toggleVisibility(!!value)
-                    }
-                  >
-                     {headerText}
-                  </DropdownMenuCheckboxItem>
-                );
-              })}
-          </DropdownMenuContent>
-        </DropdownMenu> */}
       </div>
       <div className="rounded-md border">
         <Table>
@@ -159,7 +125,6 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
               table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  // data-state={row.getIsSelected() && "selected"} // Removed selected state indication
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -174,7 +139,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
+                  colSpan={columns.length} // Keep this dynamic
                   className="h-24 text-center"
                 >
                   Немає результатів.
@@ -185,11 +150,6 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
         </Table>
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
-        {/* Removed selected row count text */}
-        {/* <div className="flex-1 text-sm text-muted-foreground">
-          {table.getFilteredSelectedRowModel().rows.length} з{" "}
-          {table.getFilteredRowModel().rows.length} рядків вибрано.
-        </div> */}
          <div className="flex-1 text-sm text-muted-foreground">
             Загалом {table.getFilteredRowModel().rows.length} батьків.
         </div>

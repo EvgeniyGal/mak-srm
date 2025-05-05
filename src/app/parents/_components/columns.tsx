@@ -4,7 +4,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-// import { Checkbox } from "@/components/ui/checkbox"; // Removed Checkbox import
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,28 +19,6 @@ import { useState } from 'react';
 
 
 export const columns: ColumnDef<Parent>[] = [
-  // { // Removed select column
-  //   id: "select",
-  //   header: ({ table }) => (
-  //     <Checkbox
-  //       checked={
-  //         table.getIsAllPageRowsSelected() ||
-  //         (table.getIsSomePageRowsSelected() && "indeterminate")
-  //       }
-  //       onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-  //       aria-label="Вибрати все"
-  //     />
-  //   ),
-  //   cell: ({ row }) => (
-  //     <Checkbox
-  //       checked={row.getIsSelected()}
-  //       onCheckedChange={(value) => row.toggleSelected(!!value)}
-  //       aria-label="Вибрати рядок"
-  //     />
-  //   ),
-  //   enableSorting: false,
-  //   enableHiding: false,
-  // },
   {
     accessorKey: "firstName",
     header: ({ column }) => {
@@ -75,7 +52,7 @@ export const columns: ColumnDef<Parent>[] = [
   {
     accessorKey: "phone",
     header: "Номер телефону",
-     cell: ({ row }) => <div className="">{row.getValue("phone")}</div>, // Removed lowercase and pl-4
+     cell: ({ row }) => <div className="">{row.getValue("phone")}</div>,
      enableSorting: false, // Usually phone numbers are not sorted
   },
   {
@@ -93,12 +70,14 @@ export const columns: ColumnDef<Parent>[] = [
     },
      cell: ({ row }) => <div className="lowercase pl-4">{row.getValue("email")}</div>,
   },
+   /* Removed childrenCount column
    {
     accessorKey: "childrenCount",
     header: "Діти",
      cell: ({ row }) => <div className="text-center">{row.original.childrenCount ?? 0}</div>,
      enableSorting: false, // Disable sorting for calculated field
   },
+  */
   {
     accessorKey: "comment",
     header: "Коментар",

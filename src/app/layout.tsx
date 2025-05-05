@@ -31,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="uk" suppressHydrationWarning>{/* Set language to Ukrainian */}
+    <html lang="uk" suppressHydrationWarning>
       <body
         className={cn(
           'min-h-screen bg-background font-sans antialiased',
@@ -62,6 +62,7 @@ export default function RootLayout({
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
+                {/* Removed Children link
                 <SidebarMenuItem>
                    <Link href="/children" passHref>
                     <SidebarMenuButton tooltip="Діти">
@@ -70,6 +71,7 @@ export default function RootLayout({
                     </SidebarMenuButton>
                    </Link>
                 </SidebarMenuItem>
+                */}
               </SidebarMenu>
             </SidebarContent>
             {/* Optional Sidebar Footer */}
