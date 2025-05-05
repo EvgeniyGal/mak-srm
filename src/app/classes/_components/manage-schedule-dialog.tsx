@@ -140,7 +140,7 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
         </DialogHeader>
          {isDbAvailable ? (
             <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto pr-4"> {/* Increased pr-4 */}
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto"> {/* Removed pr-4 */}
                  {/* Schedule Field Array */}
                  <div className="space-y-3">
                     <FormLabel>Розклад</FormLabel>
@@ -207,7 +207,7 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
                      <FormMessage>{form.formState.errors.schedule?.root?.message}</FormMessage> {/* Display root error for min length */}
                  </div>
 
-                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 -mx-6 px-6 border-t -mr-4"> {/* Adjust footer padding/margin */}
+                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 -mx-6 px-6 border-t"> {/* Adjust padding */}
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     Скасувати
                 </Button>
