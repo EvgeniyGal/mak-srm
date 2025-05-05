@@ -112,7 +112,7 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
    const fetchAndCacheClientData = useCallback(async (clientIds: string[]) => {
     if (!db) return new Map();
     const newClientsCache = new Map(clientsCache);
-    const idsToFetch = [...new Set(clientIds)].filter(id => !newClientsCache.has(id)); // Unique IDs to fetch
+    const idsToFetch = [...new Set(clientIds)].filter(id => id && !newClientsCache.has(id)); // Unique valid IDs to fetch
 
     if (idsToFetch.length === 0) return newClientsCache;
 
@@ -140,42 +140,48 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
     async function updateChildrenDetails() {
       if (!selectedClassId || !db) {
         setSelectedClassChildrenDisplay([]);
-        form.setValue('childId', '');
+        form.resetField('childId'); // Reset childId field correctly
         return;
       }
 
       setIsLoadingChildrenDetails(true);
       const selectedClass = classes.find(c => c.id === selectedClassId);
-      const childrenRefs = selectedClass?.children || []; // These are ClassChildReferenceInput (IDs only)
+      const childrenRefs = selectedClass?.children?.filter(ref => ref.childId && ref.clientId) || []; // Filter invalid refs
 
       if (childrenRefs.length === 0) {
            setSelectedClassChildrenDisplay([]);
            setIsLoadingChildrenDetails(false);
-           form.setValue('childId', '');
+           form.resetField('childId');
            return;
       }
 
       const clientIds = childrenRefs.map(child => child.clientId);
       const updatedClientsCache = await fetchAndCacheClientData(clientIds);
 
-      const childrenWithDisplayInfo: ChildDisplayInfo[] = childrenRefs.map(childRef => {
-           const clientInfo = updatedClientsCache.get(childRef.clientId);
-           const childData = clientInfo?.children?.find(c => c.id === childRef.childId);
-           return {
-               childId: childRef.childId,
-               childFirstName: childData?.firstName,
-               clientId: childRef.clientId,
-               clientFirstName: clientInfo?.firstName,
-               clientLastName: clientInfo?.lastName,
-           };
-       });
+      const childrenWithDisplayInfo: ChildDisplayInfo[] = [];
+      for (const childRef of childrenRefs) {
+            const clientInfo = updatedClientsCache.get(childRef.clientId);
+            const childData = clientInfo?.children?.find(c => c.id === childRef.childId);
+            if (childRef.childId) { // Ensure childId is valid before pushing
+                 childrenWithDisplayInfo.push({
+                     childId: childRef.childId,
+                     childFirstName: childData?.firstName,
+                     clientId: childRef.clientId,
+                     clientFirstName: clientInfo?.firstName,
+                     clientLastName: clientInfo?.lastName,
+                 });
+            }
+       }
+
 
        setSelectedClassChildrenDisplay(childrenWithDisplayInfo);
        setIsLoadingChildrenDetails(false);
-       // Don't reset childId here
+       // Don't reset childId here, allow user selection
+       // form.setValue('childId', ''); // Remove this line
     }
 
     updateChildrenDetails();
+    // Depend on selectedClassId, classes array, db availability, form reset/setValue, and caching function
   }, [selectedClassId, classes, isDbAvailable, form, fetchAndCacheClientData]);
 
 
@@ -198,6 +204,14 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
       return;
     }
 
+    // Validate that clientId exists before proceeding
+    if (!selectedChildDisplay.clientId) {
+       toast({ title: "Помилка даних", description: "Не вдалося визначити клієнта для обраної дитини.", variant: "destructive" });
+       setIsSubmitting(false);
+       return;
+    }
+
+
     const paymentDateString = format(values.paymentDate, 'yyyy-MM-dd');
     const paymentsCol = collection(db, 'payments');
 
@@ -207,7 +221,7 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
             paymentDate: paymentDateString,
             classId: values.classId,
             childId: values.childId,
-            clientId: selectedChildDisplay.clientId, // Get clientId from fetched display data
+            clientId: selectedChildDisplay.clientId, // Use validated clientId
             amount: values.amount,
             recordedAt: Timestamp.now(),
         };
@@ -216,7 +230,15 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
         console.log("Payment added successfully (Firestore).");
 
         setIsOpen(false);
-        form.reset();
+        // Reset form to initial state after successful submission
+        form.reset({
+            paymentDate: initialDate || new Date(),
+            classId: "",
+            childId: "",
+            amount: undefined,
+        });
+        setSelectedClassChildrenDisplay([]); // Clear children dropdown
+
         toast({
             title: "Платіж збережено",
             // Use fetched names for the toast message
@@ -291,7 +313,7 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Заняття</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingClasses}>
+                    <Select onValueChange={field.onChange} value={field.value || ""} disabled={isLoadingClasses}>
                       <FormControl>
                         <SelectTrigger>
                           <BookOpen className="mr-2 h-4 w-4 text-muted-foreground"/>
@@ -300,7 +322,8 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                       </FormControl>
                       <SelectContent>
                         {classes.map(c => (
-                          <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+                          // Ensure value is not an empty string
+                          <SelectItem key={c.id} value={c.id || `invalid-class-${c.id}`}>{c.title}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -317,7 +340,7 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                     <FormLabel>Дитина</FormLabel>
                     <Select
                         onValueChange={field.onChange}
-                        value={field.value}
+                        value={field.value || ""} // Ensure value is not empty string for placeholder
                         disabled={isLoadingChildrenDetails || !selectedClassId || selectedClassChildrenDisplay.length === 0}
                     >
                       <FormControl>
@@ -334,7 +357,8 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                        <SelectContent>
                           {/* Use selectedClassChildrenDisplay for options */}
                           {selectedClassChildrenDisplay.map(child => (
-                             <SelectItem key={child.childId} value={child.childId}>
+                             // Ensure value is not an empty string and key is unique
+                             <SelectItem key={child.childId || `child-${Date.now()}-${Math.random()}`} value={child.childId || `invalid-child-${child.childId}`}>
                                {child.childFirstName || 'Невідома дитина'} ({child.clientFirstName} {child.clientLastName})
                              </SelectItem>
                           ))}
@@ -355,8 +379,10 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
                           <Input
                             type="number" min="0" step="0.01" placeholder="100"
                             {...field}
+                            // Ensure value passed to onChange is number or undefined, not empty string
                             onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                            value={field.value ?? ''}
+                            // Ensure value prop is string or number, handle undefined case
+                            value={field.value === undefined ? '' : field.value}
                          />
                       </FormControl>
                       <FormMessage />
@@ -384,3 +410,5 @@ export function AddPaymentDialog({ initialDate }: { initialDate?: Date }) {
     </Dialog>
   );
 }
+
+    
