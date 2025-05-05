@@ -59,13 +59,15 @@ const ScheduleCell = ({ row }: { row: { original: Class } }) => {
           </TooltipContent>
         </Tooltip>
 
-        {/* Render Dialog */}
-        <ManageScheduleDialog
-           classId={classItem.id}
-           currentSchedule={schedule}
-           isOpen={isManageScheduleOpen}
-           onOpenChange={setIsManageScheduleOpen}
-         />
+        {/* Render Dialog - Ensure props are passed correctly */}
+        {isManageScheduleOpen && (
+            <ManageScheduleDialog
+               classId={classItem.id}
+               currentSchedule={schedule} // Pass the current schedule
+               isOpen={isManageScheduleOpen}
+               onOpenChange={setIsManageScheduleOpen} // Function to close the dialog
+            />
+        )}
       </div>
     </TooltipProvider>
   );
@@ -108,13 +110,15 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
         </Tooltip>
 
         {/* Render Dialog */}
-        <ManageClassChildrenDialog
-           classId={classItem.id}
-           currentChildrenRefs={childrenRefs}
-           capacity={classItem.capacity}
-           isOpen={isManageChildrenOpen}
-           onOpenChange={setIsManageChildrenOpen}
-         />
+        {isManageChildrenOpen && (
+            <ManageClassChildrenDialog
+               classId={classItem.id}
+               currentChildrenRefs={childrenRefs}
+               capacity={classItem.capacity}
+               isOpen={isManageChildrenOpen}
+               onOpenChange={setIsManageChildrenOpen}
+             />
+        )}
       </div>
     </TooltipProvider>
   );
@@ -155,12 +159,14 @@ const ClassTeachersCell = ({ row }: { row: { original: Class } }) => {
             </Tooltip>
 
             {/* Render Dialog */}
-             <ManageClassTeachersDialog // To be created
-               classId={classItem.id}
-               currentTeacherRefs={teacherRefs}
-               isOpen={isManageTeachersOpen}
-               onOpenChange={setIsManageTeachersOpen}
-             />
+            {isManageTeachersOpen && (
+                 <ManageClassTeachersDialog // To be created
+                   classId={classItem.id}
+                   currentTeacherRefs={teacherRefs}
+                   isOpen={isManageTeachersOpen}
+                   onOpenChange={setIsManageTeachersOpen}
+                 />
+             )}
         </div>
         </TooltipProvider>
     );
@@ -251,17 +257,22 @@ export const columns: ColumnDef<Class>[] = [
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <EditClassDialog // To be created
-             classItem={classItem}
-             isOpen={isEditDialogOpen}
-             onOpenChange={setIsEditDialogOpen}
-           />
-          <DeleteClassDialog // To be created
-            classId={classItem.id}
-            className={classItem.title}
-            isOpen={isDeleteDialogOpen}
-            onOpenChange={setIsDeleteDialogOpen}
-          />
+          {/* Conditional rendering for dialogs */}
+          {isEditDialogOpen && (
+            <EditClassDialog
+              classItem={classItem}
+              isOpen={isEditDialogOpen}
+              onOpenChange={setIsEditDialogOpen}
+            />
+          )}
+          {isDeleteDialogOpen && (
+            <DeleteClassDialog
+              classId={classItem.id}
+              className={classItem.title}
+              isOpen={isDeleteDialogOpen}
+              onOpenChange={setIsDeleteDialogOpen}
+            />
+           )}
         </>
       );
     },

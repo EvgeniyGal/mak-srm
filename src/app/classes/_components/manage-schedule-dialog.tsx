@@ -51,12 +51,13 @@ const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
 export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenChange }: ManageScheduleDialogProps) {
   const { toast } = useToast();
   const isDbAvailable = !!db;
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Removed local isSubmitting state, use form.formState.isSubmitting instead
+  // const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<ManageScheduleFormInput>({
     resolver: zodResolver(manageScheduleFormSchema),
     defaultValues: {
-      schedule: currentSchedule.length > 0 ? currentSchedule : [{ id: `${Date.now()}`, day: "", time: "" }], // Initialize with current or one empty
+      schedule: [], // Initialize empty, will be populated by useEffect
     },
   });
 
@@ -69,17 +70,18 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
   useEffect(() => {
     if (isOpen) {
       // Ensure IDs are present for existing entries or generate new ones for initial load
-      const initialSchedule = (currentSchedule.length > 0 ? currentSchedule : [{ day: "", time: "" }]).map(entry => ({
+      const initialSchedule = (currentSchedule && currentSchedule.length > 0 ? currentSchedule : [{ day: "", time: "" }]).map(entry => ({
           ...entry,
           id: entry.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}` // Ensure ID exists
       }));
       replace(initialSchedule); // Use replace to sync field array state
+      form.trigger(); // Trigger validation after replacing fields
     }
-  }, [isOpen, currentSchedule, replace]);
+  }, [isOpen, currentSchedule, replace, form]);
 
 
   async function onSubmit(values: ManageScheduleFormInput) {
-     setIsSubmitting(true);
+     // isSubmitting state is handled by form.formState.isSubmitting
      console.log("Updating schedule for class:", classId, "with values:", values.schedule);
 
       if (!db) {
@@ -89,7 +91,6 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
             description: "Не вдалося підключитися до бази даних.",
             variant: "destructive",
         });
-         setIsSubmitting(false);
         return;
      }
 
@@ -121,9 +122,8 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
            description: "Не вдалося оновити розклад. Будь ласка, спробуйте ще раз.",
            variant: "destructive",
         });
-     } finally {
-         setIsSubmitting(false);
      }
+     // No need to manually set isSubmitting false, react-hook-form handles it
   }
 
 
@@ -217,11 +217,11 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
 
                     {/* Footer should be outside the scrollable div, but inside the form */}
                     <DialogFooter className="mt-4 pt-4 border-t"> {/* Remove sticky, negative margins, adjust padding */}
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={form.formState.isSubmitting}>
                             Скасувати
                         </Button>
-                        <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
-                            {isSubmitting ? (
+                        <Button type="submit" disabled={form.formState.isSubmitting || !isDbAvailable}>
+                            {form.formState.isSubmitting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
                             </>
