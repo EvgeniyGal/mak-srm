@@ -47,7 +47,7 @@ const globalFilterFn: FilterFn<AttendanceRecord> = (row, columnId, filterValue) 
   const value = filterValue.toLowerCase();
   const childName = row.original.childName?.toLowerCase() || '';
   const className = row.original.className?.toLowerCase() || '';
-  // Date filtering is handled separately
+  // Date filtering is handled separately by column filter
 
   return childName.includes(value) || className.includes(value);
 };
@@ -70,71 +70,52 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
   const [dateFilter, setDateFilter] = React.useState<Date | undefined>(undefined);
-  // Use "all" as the value for showing all classes, instead of ""
-  const [classFilter, setClassFilter] = React.useState<string>("all");
+  const [classFilter, setClassFilter] = React.useState<string>("all"); // "all" means no class filter
 
   const table = useReactTable({
     data,
     columns,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters, // For potential future column-specific filters
+    onColumnFiltersChange: setColumnFilters, // Let react-table manage column filters
     onGlobalFilterChange: setGlobalFilter,
     globalFilterFn: globalFilterFn, // Apply global text filter
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
+    getFilteredRowModel: getFilteredRowModel(), // Ensure this is included and correctly applies filters
     state: {
       sorting,
-      columnFilters,
+      columnFilters, // Pass columnFilters state to the table
       globalFilter,
     },
-    // Manual filtering logic applied before passing data to the table instance
-    manualFiltering: true, // Indicate that we are handling filtering outside
+    // manualFiltering: false, // Remove manual filtering flag
     enableRowSelection: false,
   });
 
-   // Apply manual filters (date and class)
-   const filteredData = React.useMemo(() => {
-    let filtered = data;
+   // Effect to update columnFilters when dateFilter changes
+   React.useEffect(() => {
+    const dateString = dateFilter ? format(dateFilter, 'yyyy-MM-dd') : undefined;
+    // Update the 'date' column filter in the columnFilters state
+    setColumnFilters(prev => {
+        const otherFilters = prev.filter(f => f.id !== 'date');
+        return dateString ? [...otherFilters, { id: 'date', value: dateString }] : otherFilters;
+    });
+   }, [dateFilter]);
 
-    // Apply date filter
-    if (dateFilter) {
-      const dateString = format(dateFilter, 'yyyy-MM-dd');
-      filtered = filtered.filter(record => record.date === dateString);
-    }
-
-    // Apply class filter (ignore if "all")
-    if (classFilter && classFilter !== "all") {
-      filtered = filtered.filter(record => record.classId === classFilter);
-    }
-
-     // Apply global text filter (can chain with date/class filters)
-     if (globalFilter) {
-        const lowerCaseFilter = globalFilter.toLowerCase();
-        filtered = filtered.filter(record =>
-            (record.childName?.toLowerCase() || '').includes(lowerCaseFilter) ||
-            (record.className?.toLowerCase() || '').includes(lowerCaseFilter)
-        );
-     }
+   // Effect to update columnFilters when classFilter changes
+   React.useEffect(() => {
+    const classValue = classFilter === 'all' ? undefined : classFilter;
+    // Update the 'classId' column filter in the columnFilters state
+    setColumnFilters(prev => {
+        const otherFilters = prev.filter(f => f.id !== 'classId');
+        return classValue ? [...otherFilters, { id: 'classId', value: classValue }] : otherFilters;
+    });
+   }, [classFilter]);
 
 
-    return filtered;
-  }, [data, dateFilter, classFilter, globalFilter]);
-
-  // Update table data when filters change
-  React.useEffect(() => {
-    table.setPageCount(Math.ceil(filteredData.length / table.getState().pagination.pageSize));
-    // The data passed to useReactTable should ideally be the filtered data
-    // Or we need to ensure the filtering logic within react-table respects our manual filters
-    // For simplicity here, we might re-render the table with filteredData
-    // This might be inefficient for large datasets. A better approach involves react-table's filterFns.
-    // Let's adjust how data is passed or filtered.
-    // We'll pass filteredData directly to the table component below.
-  }, [filteredData, table]);
-
-
-  const totalRecords = filteredData.length;
+  // Total records should now reflect the filtered rows from the table model
+  const totalRecords = table.getFilteredRowModel().rows.length;
+  const pagination = table.getState().pagination;
 
   return (
     <div className="w-full">
@@ -175,7 +156,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                   <SelectValue placeholder="Всі заняття" />
               </SelectTrigger>
               <SelectContent>
-                   {/* Changed value from "" to "all" */}
+                   {/* Value "all" to show all */}
                   <SelectItem value="all">Всі заняття</SelectItem>
                   {availableClasses.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
@@ -217,35 +198,24 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             ))}
           </TableHeader>
           <TableBody>
+            {/* Use the rows from the table model directly */}
             {table.getRowModel().rows?.length ? (
-              // Use filteredData for rows if manually filtering outside table instance
-              // Note: Correct way is often to integrate filters with table state/options
-              // For this example, slicing filteredData based on pagination state:
-              filteredData
-                .slice(
-                    table.getState().pagination.pageIndex * table.getState().pagination.pageSize,
-                    (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize
-                )
-                .map((record) => {
-                   // Find the original row in the table model to get context
-                   const row = table.getRowModel().rowsById[record.id]; // Assumes record.id matches row.id
-                   if (!row) return null; // Should not happen if data is consistent
-                    return (
-                        <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
-                        {row.getVisibleCells().map((cell) => (
-                            <TableCell key={cell.id}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                            </TableCell>
-                        ))}
-                        </TableRow>
-                    );
-                })
+              table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
+                      {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id}>
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                      ))}
+                  </TableRow>
+              ))
             ) : (
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
+                  {/* Check if the original data was empty vs. filters causing no results */}
                   {data.length === 0 ? "Немає записів відвідуваності." : "Немає результатів за фільтрами."}
                 </TableCell>
               </TableRow>
@@ -256,8 +226,9 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
 
       {/* Pagination */}
       <div className="flex items-center justify-end space-x-2 py-4">
+         {/* Display the correct total count based on filtered rows */}
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {totalRecords} {getRecordPlural(totalRecords)}.
+            Сторінка {pagination.pageIndex + 1} з {table.getPageCount()}. Загалом {totalRecords} {getRecordPlural(totalRecords)}.
         </div>
         <div className="space-x-2">
           <Button

@@ -38,6 +38,7 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
         }
     },
     sortingFn: 'datetime', // Use datetime sorting
+    filterFn: 'equalsString', // Enable exact string matching for date filter
   },
   {
     accessorKey: "childName",
@@ -64,6 +65,14 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
       </Button>
     ),
      cell: ({ row }) => <div className="pl-4">{row.getValue("className")}</div>,
+  },
+   {
+    accessorKey: "classId", // Add hidden column for filtering by ID
+    header: undefined, // No visible header
+    cell: undefined, // No visible cell content
+    enableHiding: true, // Allows hiding if needed, but primary use is filtering
+    enableSorting: false,
+    filterFn: 'equalsString', // Enable filtering by exact classId match
   },
    {
     accessorKey: "recordedAt",
