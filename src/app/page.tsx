@@ -65,7 +65,9 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     });
 
     // 4. Get Today's Attendance Records
-    const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "desc")); // Order by time recorded
+    // This query requires a composite index on 'date' (ascending) and 'recordedAt' (descending).
+    // Create it in Firestore console if you see related errors.
+    const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "desc"));
     const todayAttendanceSnapshot = await getDocs(todayAttendanceQuery);
     const todayAttendanceRecords = todayAttendanceSnapshot.docs.map(doc => {
         const data = doc.data();
@@ -80,10 +82,12 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             clientId: data.clientId || 'N/A',
             clientFirstName: data.clientFirstName || '',
             clientLastName: data.clientLastName || '',
-            amount: data.amount || 0, // Add amount if relevant, or remove if not
-            recordedAt: data.recordedAt // Keep as Timestamp or convert if needed
-        } as AttendanceRecord;
+            amount: data.amount || 0, // amount is not typically on AttendanceRecord, might need adjustment
+            // Safely handle recordedAt, assuming it could be Timestamp or null/undefined
+            recordedAt: data.recordedAt instanceof Timestamp ? data.recordedAt : null,
+        } satisfies AttendanceRecord;
     });
+
 
     return {
       data: { clientCount, childCount, todayPaymentsSum, todayAttendanceRecords },
@@ -94,11 +98,14 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     console.error("Error fetching dashboard data:", error);
      if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: null, error: "Помилка доступу до даних. Перевірте дозволи." };
-        }
-         if (error.code === 'invalid-argument' && error.message.includes('index')) {
-             // Update error message to include possibility of attendance index missing
-             return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для сортування активності, платежів або відвідуваності. Перевірте консоль Firebase." };
-        }
+     }
+     // Improve index error message specifically for attendance query
+     if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
+         if (error.message.includes('attendance') || error.message.includes('recordedAt') || error.message.includes('date')) {
+              return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
+         }
+         return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для одного із запитів. Перевірте консоль Firebase." };
+     }
     return { data: null, error: "Не вдалося завантажити дані для інформаційної панелі." };
   }
 }
@@ -188,7 +195,7 @@ export default async function DashboardPage() {
          </div>
 
          {/* Today's Attendance Card */}
-         <Card>
+         <Card className="mt-4"> {/* Add margin-top */}
             <CardHeader>
                <CardTitle>Відвідуваність сьогодні</CardTitle>
             </CardHeader>
@@ -200,11 +207,14 @@ export default async function DashboardPage() {
                          <div>
                              <span className="font-medium">{record.childName}</span> - {record.className}
                          </div>
-                         {record.recordedAt && record.recordedAt instanceof Timestamp && (
+                         {/* Check if recordedAt is a valid Timestamp before formatting */}
+                         {record.recordedAt instanceof Timestamp ? (
                             <span className="text-xs ml-2">
                                 {format(record.recordedAt.toDate(), "HH:mm", { locale: uk })} {/* Format time */}
                             </span>
-                         )}
+                          ) : (
+                             <span className="text-xs ml-2 text-muted-foreground italic">N/A</span>
+                          )}
                       </li>
                     ))}
                   </ul>
