@@ -136,6 +136,7 @@ export function AddClassDialog() {
         </DialogHeader>
         {isDbAvailable ? (
             <Form {...form}>
+            {/* Use overflow-y-auto on the form itself, controlling max height */}
             <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
                 <FormField
                 control={form.control}
@@ -245,7 +246,8 @@ export function AddClassDialog() {
 
                 {/* Children are managed separately via ManageClassChildrenDialog */}
 
-                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 -mx-6 px-6 border-t"> {/* Make footer sticky */}
+                 {/* Make footer sticky within the scrollable area */}
+                <DialogFooter className="mt-4 sticky bottom-0 bg-background py-3 border-t">
                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
                     Скасувати
                 </Button>
