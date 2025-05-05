@@ -24,15 +24,24 @@ export const metadata: Metadata = {
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
-const formatTimestamp = (value: Timestamp | Date | undefined): string | undefined => {
-  if (!value) return undefined;
-  try {
-    const date = value instanceof Timestamp ? value.toDate() : value;
-    return date.toISOString(); // Convert to ISO string for serialization
-  } catch (e) {
-    console.error("Error converting timestamp:", e);
-    return undefined;
-  }
+const formatTimestamp = (value: Timestamp | Date | string | undefined | null): string | undefined => {
+    if (!value) return undefined;
+    try {
+      if (value instanceof Timestamp) {
+        return value.toDate().toISOString();
+      } else if (value instanceof Date) {
+        return value.toISOString();
+      } else if (typeof value === 'string') {
+        const date = new Date(value);
+        if (!isNaN(date.getTime())) {
+          return date.toISOString();
+        }
+      }
+      return undefined;
+    } catch (e) {
+      console.error("Error converting timestamp/date:", e);
+      return undefined;
+    }
 };
 
 // Helper to process children array, ensuring DOB is serialized if needed
@@ -43,8 +52,8 @@ const processChildren = (childrenData: any[] | undefined): Child[] => {
   return childrenData.map((child: any) => ({
     id: child.id || '', // Ensure id exists
     firstName: child.firstName || 'N/A',
-    // If DOB is a Timestamp, convert it. Otherwise, keep it as is (assuming string)
-    dob: formatTimestamp(child.dob instanceof Timestamp ? child.dob : undefined) ?? child.dob ?? undefined,
+    // If DOB is present, store it as string (YYYY-MM-DD format expected from form)
+    dob: typeof child.dob === 'string' ? child.dob : undefined,
     comment: child.comment || '',
   }));
 };
@@ -79,7 +88,6 @@ async function getClients(): Promise<{ data: Client[], error: string | null }> {
                 phone: data.phone || 'N/A',
                 email: data.email || '', // Ensure email is string or empty string
                 comment: data.comment || '',
-                // Removed childrenIds and childrenCount
                 children: childrenArray, // Include the processed children array
                 createdAt: createdAtString, // Pass string version
                 updatedAt: updatedAtString, // Pass string version
@@ -88,11 +96,12 @@ async function getClients(): Promise<{ data: Client[], error: string | null }> {
         return { data: clientsList, error: null }; // Changed variable name
     } catch (error: any) {
         console.error("Error fetching clients:", error); // Changed text
-         if (error.code === 'permission-denied') {
-            return { data: [], error: "Немає дозволу на читання даних клієнтів." }; // Changed text
+        // More specific error messages
+        if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
+            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." }; // Changed text
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
         }
         // Check for 'invalid-argument' specifically which might relate to ordering/indexing
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
@@ -103,6 +112,8 @@ async function getClients(): Promise<{ data: Client[], error: string | null }> {
 }
 
 export default async function ClientsPage() { // Renamed component
+  // REMINDER: Ensure Firestore security rules allow authenticated and approved users
+  // to read the 'clients' collection.
   const { data: clients, error } = await getClients(); // Renamed function and variable
   const dbConnectionFailed = !db; // Though getClients handles this, we double-check
   const isDataEmpty = !error && clients.length === 0; // Changed variable

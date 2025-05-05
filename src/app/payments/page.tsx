@@ -51,11 +51,12 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
 async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise<Map<string, T>> {
     const dataMap = new Map<string, T>();
     if (!db || ids.length === 0) return dataMap;
-    const uniqueIds = [...new Set(ids)]; // Ensure unique IDs
+    const uniqueValidIds = [...new Set(ids)].filter(id => typeof id === 'string' && id.trim() !== ''); // Ensure unique and valid string IDs
+
 
     const chunkSize = 30;
-    for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-        const chunkIds = uniqueIds.slice(i, i + chunkSize);
+    for (let i = 0; i < uniqueValidIds.length; i += chunkSize) {
+        const chunkIds = uniqueValidIds.slice(i, i + chunkSize);
         if (chunkIds.length > 0) {
             const q = query(collection(db, collectionName), where('__name__', 'in', chunkIds));
             try {
@@ -63,8 +64,13 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
                 snapshot.forEach(doc => {
                     dataMap.set(doc.id, { id: doc.id, ...doc.data() } as T);
                 });
-            } catch (error) {
+            } catch (error: any) { // Catch specific error type
                 console.error(`Error fetching ${collectionName} chunk:`, error);
+                 // Specific check for permission denied
+                 if (error.code === 'permission-denied') {
+                     throw new Error(`Permission denied while fetching ${collectionName}. Check Firestore rules.`);
+                 }
+                // Handle other errors as needed
             }
         }
     }
@@ -89,12 +95,12 @@ async function getPaymentRecords(): Promise<{ data: PaymentRecordWithDetails[], 
         // --- Batch fetch related data ---
         const clientIds = rawPaymentRecords.map(r => r.clientId);
         const classIds = rawPaymentRecords.map(r => r.classId);
-        // Child IDs are also needed if name isn't directly stored
         const childIds = rawPaymentRecords.map(r => r.childId);
 
-        const clientsMap = await fetchDocsByIds<Client>('clients', clientIds);
-        const classesMap = await fetchDocsByIds<Class>('classes', classIds);
-        // No separate children collection, get child info from clientMap
+        const [clientsMap, classesMap] = await Promise.all([
+            fetchDocsByIds<Client>('clients', clientIds),
+            fetchDocsByIds<Class>('classes', classIds)
+        ]);
 
         // --- Combine data ---
         const paymentsListWithDetails: PaymentRecordWithDetails[] = rawPaymentRecords.map(record => {
@@ -132,9 +138,13 @@ async function getPaymentRecords(): Promise<{ data: PaymentRecordWithDetails[], 
         return { data: paymentsListWithDetails, error: null };
     } catch (error: any) {
         console.error("Error fetching payment records:", error);
-         if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
-            return { data: [], error: "Немає дозволу на читання даних платежів." };
+        // More specific error messages
+        if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
+            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
         }
+        if (error.code === 'unauthenticated') {
+             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
+         }
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування платежів (по полях 'paymentDate' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
         }
@@ -150,14 +160,21 @@ async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
         const q = query(classesCol, orderBy('title'));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ id: doc.id, title: doc.data().title }));
-    } catch (error) {
+    } catch (error: any) { // Catch specific error type
         console.error("Error fetching available classes:", error);
+        // Specific check for permission denied
+        if (error.code === 'permission-denied') {
+            console.error("Permission denied fetching available classes. Check Firestore rules.");
+            // Optionally inform the user or return empty array gracefully
+        }
         return [];
     }
 }
 
 
 export default async function PaymentsPage() {
+  // REMINDER: Ensure Firestore security rules allow authenticated and approved users
+  // to read 'payments', 'clients', and 'classes' collections.
   const { data: paymentRecords, error } = await getPaymentRecords();
   const availableClasses = await getAvailableClasses();
   const dbConnectionFailed = !db;
@@ -171,7 +188,7 @@ export default async function PaymentsPage() {
              return ( /* Error Alert */ <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Помилка завантаження даних</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>);
          }
          if (isDataEmpty && !error) {
-             return ( /* No Data Alert */ <Alert variant="default" className="..."><CreditCard className="h-4 w-4" /><AlertTitle>Немає даних</AlertTitle><AlertDescription>Ще не додано жодного платежу...</AlertDescription></Alert>);
+             return ( /* No Data Alert */ <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700"><CreditCard className="h-4 w-4" /><AlertTitle>Немає даних</AlertTitle><AlertDescription>Ще не додано жодного платежу...</AlertDescription></Alert>);
         }
         if (paymentRecords.length > 0) {
             // Pass the data with details to the DataTable

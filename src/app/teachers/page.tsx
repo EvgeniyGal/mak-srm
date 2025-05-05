@@ -91,11 +91,12 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
         return { data: teachersList, error: null };
     } catch (error: any) {
         console.error("Error fetching teachers:", error);
-         if (error.code === 'permission-denied') {
-            return { data: [], error: "Немає дозволу на читання даних викладачів." };
+        // More specific error messages
+        if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
+            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
         }
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
@@ -105,6 +106,8 @@ async function getTeachers(): Promise<{ data: Teacher[], error: string | null }>
 }
 
 export default async function TeachersPage() {
+  // REMINDER: Ensure Firestore security rules allow authenticated and approved users
+  // to read the 'teachers' collection.
   const { data: teachers, error } = await getTeachers();
   const dbConnectionFailed = !db;
   const isDataEmpty = !error && teachers.length === 0;

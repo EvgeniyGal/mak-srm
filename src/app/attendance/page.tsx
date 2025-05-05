@@ -57,8 +57,10 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
 
     // Firestore 'in' query limit is 30 items per query as of latest docs
     const chunkSize = 30;
-    for (let i = 0; i < ids.length; i += chunkSize) {
-        const chunkIds = ids.slice(i, i + chunkSize);
+    const uniqueValidIds = [...new Set(ids)].filter(id => typeof id === 'string' && id.trim() !== ''); // Ensure unique and valid string IDs
+
+    for (let i = 0; i < uniqueValidIds.length; i += chunkSize) {
+        const chunkIds = uniqueValidIds.slice(i, i + chunkSize);
         if (chunkIds.length > 0) {
             const q = query(collection(db, collectionName), where('__name__', 'in', chunkIds));
             try {
@@ -66,9 +68,14 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
                 snapshot.forEach(doc => {
                     dataMap.set(doc.id, { id: doc.id, ...doc.data() } as T);
                 });
-            } catch (error) {
+            } catch (error: any) { // Catch specific error type
                 console.error(`Error fetching ${collectionName} chunk:`, error);
-                // Handle error as needed, maybe return partial map or throw
+                // Specific check for permission denied
+                 if (error.code === 'permission-denied') {
+                     throw new Error(`Permission denied while fetching ${collectionName}. Check Firestore rules.`);
+                 }
+                // Handle other errors as needed, maybe return partial map or re-throw
+                // For now, let it continue to potentially fetch other chunks
             }
         }
     }
@@ -93,14 +100,14 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
         } as AttendanceRecord));
 
         // --- Batch fetch related data ---
-        const clientIds = [...new Set(rawAttendanceRecords.map(r => r.clientId))];
-        const classIds = [...new Set(rawAttendanceRecords.map(r => r.classId))];
-        // We need client data to find the specific child name within the client's children array
-        const childIds = [...new Set(rawAttendanceRecords.map(r => r.childId))]; // Keep childIds for potential direct lookup if needed, though name is in Client
+        const clientIds = rawAttendanceRecords.map(r => r.clientId);
+        const classIds = rawAttendanceRecords.map(r => r.classId);
+        const childIds = rawAttendanceRecords.map(r => r.childId);
 
-        const clientsMap = await fetchDocsByIds<Client>('clients', clientIds);
-        const classesMap = await fetchDocsByIds<Class>('classes', classIds);
-        // No separate 'children' collection, names are in the Client doc
+        const [clientsMap, classesMap] = await Promise.all([
+            fetchDocsByIds<Client>('clients', clientIds),
+            fetchDocsByIds<Class>('classes', classIds)
+        ]);
 
         // --- Combine data ---
         const attendanceListWithDetails: AttendanceRecordWithDetails[] = rawAttendanceRecords.map(record => {
@@ -144,9 +151,13 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
         return { data: attendanceListWithDetails, error: null };
     } catch (error: any) {
         console.error("Error fetching attendance records:", error);
-         if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
-            return { data: [], error: "Немає дозволу на читання даних відвідуваності." };
+         // More specific error messages
+         if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
+            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
         }
+        if (error.code === 'unauthenticated') {
+             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
+         }
         // Updated error message to reflect the correct required index (date ASC, recordedAt ASC)
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' (зростання) та 'recordedAt' (зростання)). Будь ласка, створіть індекс у консолі Firebase або перевірте поточний запит." };
@@ -163,14 +174,27 @@ async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
         const q = query(classesCol, orderBy('title'));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ id: doc.id, title: doc.data().title }));
-    } catch (error) {
+    } catch (error: any) { // Catch specific error type
         console.error("Error fetching available classes:", error);
+         // Specific check for permission denied
+         if (error.code === 'permission-denied') {
+             console.error("Permission denied fetching available classes. Check Firestore rules.");
+             // Optionally inform the user or return empty array gracefully
+         }
         return [];
     }
 }
 
 
 export default async function AttendancePage() {
+  // REMINDER: Ensure Firestore security rules allow authenticated and approved users
+  // to read 'attendance', 'clients', and 'classes' collections.
+  // Example rule (allow read if user is authenticated):
+  // match /attendance/{docId} { allow read: if request.auth != null; }
+  // match /clients/{clientId} { allow read: if request.auth != null; }
+  // match /classes/{classId} { allow read: if request.auth != null; }
+  // You might need more specific rules based on user roles or approval status.
+
   const { data: attendanceRecords, error } = await getAttendanceRecords();
   const availableClasses = await getAvailableClasses();
   const dbConnectionFailed = !db;

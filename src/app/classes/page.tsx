@@ -70,11 +70,14 @@ const processChildrenReferences = (childrenData: any[] | undefined): ClassChildR
     if (!childrenData || !Array.isArray(childrenData)) {
         return [];
     }
-    // Map to the reference input type (IDs only)
-    return childrenData.map((childRef: any) => ({
-        childId: childRef.childId || '', // Ensure childId exists
-        clientId: childRef.clientId || '', // Ensure clientId exists
-    }));
+    // Map to the reference input type (IDs only) and filter invalid refs
+    return childrenData
+        .map((childRef: any) => ({
+            childId: childRef?.childId || '', // Ensure childId exists
+            clientId: childRef?.clientId || '', // Ensure clientId exists
+        }))
+        .filter(ref => typeof ref.childId === 'string' && ref.childId.trim() !== '' &&
+                       typeof ref.clientId === 'string' && ref.clientId.trim() !== '');
 };
 
 // Helper to process teacher references array - Store only IDs
@@ -82,10 +85,12 @@ const processTeacherReferences = (teacherData: any[] | undefined): ClassTeacherR
     if (!teacherData || !Array.isArray(teacherData)) {
         return [];
     }
-    // Map to the reference input type (IDs only)
-    return teacherData.map((teacherRef: any) => ({
-        teacherId: teacherRef.teacherId || '', // Ensure teacherId exists
-    }));
+    // Map to the reference input type (IDs only) and filter invalid refs
+    return teacherData
+        .map((teacherRef: any) => ({
+            teacherId: teacherRef?.teacherId || '', // Ensure teacherId exists
+        }))
+        .filter(ref => typeof ref.teacherId === 'string' && ref.teacherId.trim() !== '');
 };
 
 
@@ -117,9 +122,9 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
                 title: data.title || 'N/A',
                 capacity: typeof data.capacity === 'number' ? data.capacity : 0,
                 latency: data.latency || 'N/A',
-                children: childrenRefsArray, // Array of ClassChildReferenceInput
+                children: childrenRefsArray, // Array of ClassChildReferenceInput (filtered)
                 schedule: scheduleArray,
-                teachers: teacherRefsArray, // Array of ClassTeacherReferenceInput
+                teachers: teacherRefsArray, // Array of ClassTeacherReferenceInput (filtered)
                 createdAt: createdAtString,
                 updatedAt: updatedAtString,
             } satisfies Class; // Use satisfies with the correct Class type definition
@@ -127,11 +132,12 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
         return { data: classesList, error: null };
     } catch (error: any) {
         console.error("Error fetching classes:", error);
-         if (error.code === 'permission-denied') {
-            return { data: [], error: "Немає дозволу на читання даних занять." };
+        // More specific error messages
+        if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
+            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
         }
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
@@ -141,6 +147,8 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
 }
 
 export default async function ClassesPage() {
+   // REMINDER: Ensure Firestore security rules allow authenticated and approved users
+  // to read the 'classes' collection.
   const { data: classes, error } = await getClasses();
   const dbConnectionFailed = !db;
   const isDataEmpty = !error && (!classes || classes.length === 0);
