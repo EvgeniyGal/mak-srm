@@ -142,7 +142,8 @@ export function AddTeacherDialog() {
                     <FormItem>
                     <FormLabel>Телефон (необов'язково)</FormLabel>
                     <FormControl>
-                        <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
+                       {/* Updated placeholder */}
+                        <Input type="tel" placeholder="XX XXX XX XX" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>

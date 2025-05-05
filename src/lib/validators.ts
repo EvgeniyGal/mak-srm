@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// Relaxed phone validation to allow more formats including '+' and spaces/hyphens
-const phoneRegex = /^\+?[0-9\s\-()]{10,}$/;
+// Relaxed phone validation for 9-10 digits, allowing optional spaces/hyphens
+const phoneRegex = /^[\d\s-]{9,12}$/; // Allows 9-10 digits plus potential separators
 
 // Schema for individual child object within the client document
 // Children are embedded directly in the client document, so they retain their full structure.
@@ -19,8 +19,8 @@ export const clientSchema = z.object({ // Renamed from parentSchema
   firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
   lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
   phone: z.string()
-           .min(10, { message: "Номер телефону повинен містити щонайменше 10 символів" })
-           .regex(phoneRegex, { message: "Неправильний формат номера телефону" }),
+           .min(9, { message: "Номер телефону повинен містити щонайменше 9 цифр" }) // Updated min length
+           .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується 9-10 цифр)" }), // Updated message
   email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional but validated if provided
   comment: z.string().optional(),
   children: z.array(childSchema).optional().default([]), // Array of full child objects
@@ -85,8 +85,8 @@ export const teacherSchema = z.object({
     firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
     lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
     phone: z.string()
-             .min(10, { message: "Номер телефону повинен містити щонайменше 10 символів" })
-             .regex(phoneRegex, { message: "Неправильний формат номера телефону" })
+             .min(9, { message: "Номер телефону повинен містити щонайменше 9 цифр" }) // Updated min length
+             .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується 9-10 цифр)" }) // Updated message
              .optional().or(z.literal('')), // Optional phone
     email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional email
     assignedClasses: z.array(teacherClassReferenceSchema).optional().default([]), // Use reference schema

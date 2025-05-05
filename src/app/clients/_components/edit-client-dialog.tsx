@@ -167,7 +167,8 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                     <FormItem>
                     <FormLabel>Номер телефону</FormLabel>
                     <FormControl>
-                        <Input type="tel" placeholder="+380 XX XXX XX XX" {...field} />
+                       {/* Updated placeholder to reflect expected format */}
+                        <Input type="tel" placeholder="XX XXX XX XX" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
