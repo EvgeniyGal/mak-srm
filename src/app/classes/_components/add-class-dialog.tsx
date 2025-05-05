@@ -30,7 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // For Day selection
 import { useToast } from "@/hooks/use-toast";
-import { classSchema, type ClassInput, type ScheduleEntryInput } from "@/lib/validators";
+import { classSchema, scheduleEntrySchema, type ClassInput, type ScheduleEntryInput } from "@/lib/validators";
 
 // Define form input type, schedule entries will be handled by useFieldArray
 type AddClassFormInput = Omit<ClassInput, 'schedule'> & {
@@ -39,10 +39,7 @@ type AddClassFormInput = Omit<ClassInput, 'schedule'> & {
 
 const addClassFormSchema = classSchema.omit({ children: true }).extend({ // Omit children as they are managed separately
     // Adjust schedule validation for the form if needed, or rely on field array
-    schedule: z.array(z.object({
-        day: z.string().min(1, "День обов'язковий"),
-        time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "HH:MM"),
-    })).min(1, "Потрібен хоча б один запис розкладу"),
+    schedule: z.array(scheduleEntrySchema).min(1, "Потрібен хоча б один запис розкладу"),
 });
 
 const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
@@ -213,7 +210,13 @@ export function AddClassDialog() {
                             <FormItem className="flex-1">
                               <FormLabel className="text-xs">Час (HH:MM)</FormLabel>
                               <FormControl>
-                                <Input type="time" placeholder="10:00" {...field} />
+                                <Input
+                                  type="time"
+                                  placeholder="10:00"
+                                  min="08:00" // Restrict earliest time
+                                  max="19:00" // Restrict latest time
+                                  {...field}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -242,6 +245,7 @@ export function AddClassDialog() {
                       <CalendarPlus className="mr-2 h-4 w-4" />
                       Додати час до розкладу
                     </Button>
+                    <FormMessage>{form.formState.errors.schedule?.root?.message}</FormMessage> {/* Display root error for min length */}
                  </div>
 
                  {/* Footer should be outside the scrollable div, but inside the form */}

@@ -176,7 +176,13 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
                                 <FormItem className="flex-1">
                                 <FormLabel className="text-xs">Час (HH:MM)</FormLabel>
                                 <FormControl>
-                                    <Input type="time" placeholder="10:00" {...field} />
+                                    <Input
+                                      type="time"
+                                      placeholder="10:00"
+                                      min="08:00" // Restrict earliest time
+                                      max="19:00" // Restrict latest time
+                                      {...field}
+                                    />
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
