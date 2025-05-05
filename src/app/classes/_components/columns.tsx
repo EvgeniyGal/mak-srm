@@ -18,17 +18,17 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { Class, ScheduleEntry, ClassChildReference, ClassTeacherReference } from "../types";
-import { DeleteClassDialog } from "./delete-class-dialog"; // To be created
-import { EditClassDialog } from "./edit-class-dialog"; // To be created
-import { ManageClassChildrenDialog } from "./manage-class-children-dialog"; // To be created
-import { ManageScheduleDialog } from "./manage-schedule-dialog"; // To be created
-import { ManageClassTeachersDialog } from "./manage-class-teachers-dialog"; // To be created
+import { DeleteClassDialog } from "./delete-class-dialog";
+import { EditClassDialog } from "./edit-class-dialog";
+import { ManageClassChildrenDialog } from "./manage-class-children-dialog";
+// Removed import { ManageScheduleDialog } from "./manage-schedule-dialog";
+import { ManageClassTeachersDialog } from "./manage-class-teachers-dialog";
 
 // Helper component for the Schedule cell
 const ScheduleCell = ({ row }: { row: { original: Class } }) => {
   const classItem = row.original;
   const schedule = classItem.schedule || [];
-  const [isManageScheduleOpen, setIsManageScheduleOpen] = useState(false);
+  // Removed state for managing schedule dialog [isManageScheduleOpen, setIsManageScheduleOpen]
 
   return (
     <TooltipProvider delayDuration={100}>
@@ -42,32 +42,7 @@ const ScheduleCell = ({ row }: { row: { original: Class } }) => {
         ) : (
           <span className="text-xs text-muted-foreground italic">Немає розкладу</span>
         )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2 w-full justify-start h-7 text-xs"
-              onClick={() => setIsManageScheduleOpen(true)}
-            >
-              <CalendarDays className="mr-1.5 h-3 w-3" />
-              Керувати розкладом
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Редагувати розклад для {classItem.title}</p>
-          </TooltipContent>
-        </Tooltip>
-
-        {/* Render Dialog - Ensure props are passed correctly */}
-        {isManageScheduleOpen && (
-            <ManageScheduleDialog
-               classId={classItem.id}
-               currentSchedule={schedule} // Pass the current schedule
-               isOpen={isManageScheduleOpen}
-               onOpenChange={setIsManageScheduleOpen} // Function to close the dialog
-            />
-        )}
+         {/* Removed button and dialog trigger for ManageScheduleDialog */}
       </div>
     </TooltipProvider>
   );
