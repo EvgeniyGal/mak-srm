@@ -55,6 +55,16 @@ const globalFilterFn: FilterFn<Client> = (row, columnId, filterValue) => { // Ch
   return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value);
 };
 
+// Function to get the correct Ukrainian plural form for "клієнт"
+function getClientPlural(count: number): string {
+  const num = Math.abs(count) % 100;
+  const num1 = num % 10;
+  if (num > 10 && num < 20) return "клієнтів";
+  if (num1 > 1 && num1 < 5) return "клієнти";
+  if (num1 === 1) return "клієнт";
+  return "клієнтів";
+}
+
 
 export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // Renamed component
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -86,6 +96,8 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
     // Disable row selection features
     enableRowSelection: false,
   });
+
+  const totalClients = table.getFilteredRowModel().rows.length;
 
   return (
     <div className="w-full">
@@ -152,7 +164,7 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {table.getFilteredRowModel().rows.length} клієнтів. {/* Changed text */}
+            Загалом {totalClients} {getClientPlural(totalClients)}.
         </div>
         <div className="space-x-2">
           <Button
