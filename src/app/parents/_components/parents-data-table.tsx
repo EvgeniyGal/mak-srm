@@ -5,7 +5,7 @@ import {
   ColumnDef,
   ColumnFiltersState,
   SortingState,
-  VisibilityState,
+  // VisibilityState, // Removed VisibilityState
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -13,17 +13,18 @@ import {
   getSortedRowModel,
   useReactTable,
   FilterFn, // Import FilterFn
-  SortingFn, // Import SortingFn
+  // SortingFn, // Removed SortingFn import
 } from "@tanstack/react-table";
-import { ChevronDown, Filter } from "lucide-react";
+import { Filter } from "lucide-react"; // Removed ChevronDown
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+// Removed DropdownMenu related imports
+// import {
+//   DropdownMenu,
+//   DropdownMenuCheckboxItem,
+//   DropdownMenuContent,
+//   DropdownMenuTrigger,
+// } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -57,8 +58,8 @@ const globalFilterFn: FilterFn<Parent> = (row, columnId, filterValue) => {
 export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
-  const [rowSelection, setRowSelection] = React.useState({});
+  // const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({}); // Removed column visibility state
+  // const [rowSelection, setRowSelection] = React.useState({}); // Removed row selection state
   const [globalFilter, setGlobalFilter] = React.useState(''); // State for global filter
 
   const table = useReactTable({
@@ -72,15 +73,17 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(), // Ensure this uses the global filter
-    onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
+    // onColumnVisibilityChange: setColumnVisibility, // Removed visibility change handler
+    // onRowSelectionChange: setRowSelection, // Removed row selection change handler
     state: {
       sorting,
       columnFilters,
-      columnVisibility,
-      rowSelection,
+      // columnVisibility, // Removed visibility state
+      // rowSelection, // Removed row selection state
       globalFilter, // Pass global filter state to the table
     },
+    // Disable row selection features
+    enableRowSelection: false,
   });
 
   return (
@@ -95,7 +98,8 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
               className="pl-10 max-w-sm" // Add padding for the icon
             />
          </div>
-        <DropdownMenu>
+         {/* Removed DropdownMenu for column visibility */}
+        {/* <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="ml-auto">
               Стовпці <ChevronDown className="ml-2 h-4 w-4" />
@@ -106,7 +110,6 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
               .getAllColumns()
               .filter((column) => column.getCanHide())
               .map((column) => {
-                // Translate column names for the dropdown
                  let headerText = column.id;
                  if (column.id === 'firstName') headerText = "Ім'я";
                  if (column.id === 'lastName') headerText = "Прізвище";
@@ -129,7 +132,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
                 );
               })}
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu> */}
       </div>
       <div className="rounded-md border">
         <Table>
@@ -156,7 +159,7 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
               table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  data-state={row.getIsSelected() && "selected"}
+                  // data-state={row.getIsSelected() && "selected"} // Removed selected state indication
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -182,9 +185,13 @@ export function ParentsDataTable({ columns, data }: ParentsDataTableProps) {
         </Table>
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
-        <div className="flex-1 text-sm text-muted-foreground">
+        {/* Removed selected row count text */}
+        {/* <div className="flex-1 text-sm text-muted-foreground">
           {table.getFilteredSelectedRowModel().rows.length} з{" "}
           {table.getFilteredRowModel().rows.length} рядків вибрано.
+        </div> */}
+         <div className="flex-1 text-sm text-muted-foreground">
+            Загалом {table.getFilteredRowModel().rows.length} батьків.
         </div>
         <div className="space-x-2">
           <Button
