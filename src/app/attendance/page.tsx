@@ -83,7 +83,7 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
     }
     try {
         const attendanceCol = collection(db, 'attendance');
-        // Updated query to use ascending order to match suggested index
+        // Query requires an index on date (asc) and recordedAt (asc)
         const q = query(attendanceCol, orderBy('date', 'asc'), orderBy('recordedAt', 'asc'));
         const attendanceSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
@@ -147,8 +147,9 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
          if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: [], error: "Немає дозволу на читання даних відвідуваності." };
         }
+        // Updated error message to reflect the correct required index (date ASC, recordedAt ASC)
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase або перевірте поточний запит." };
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' (зростання) та 'recordedAt' (зростання)). Будь ласка, створіть індекс у консолі Firebase або перевірте поточний запит." };
         }
         return { data: [], error: "Не вдалося завантажити дані відвідуваності. Спробуйте оновити сторінку." };
     }

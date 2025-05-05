@@ -89,7 +89,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     });
 
     // 4. Get Today's Attendance Records and Details
-    // Updated query to use ascending order to match suggested index
+    // Query requires an index on date (asc) and recordedAt (asc)
     const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "asc"));
     const todayAttendanceSnapshot = await getDocs(todayAttendanceQuery);
 
@@ -145,9 +145,10 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
      if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: null, error: "Помилка доступу до даних. Перевірте дозволи." };
      }
+     // Updated error message to reflect the correct required index (date ASC, recordedAt ASC)
      if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
          if (error.message.includes('attendance') && error.message.includes('recordedAt') && error.message.includes('date')) {
-              return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
+              return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' (зростання) та 'recordedAt' (зростання)). Будь ласка, створіть індекс у консолі Firebase." };
          }
          return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для одного із запитів. Перевірте консоль Firebase." };
      }
