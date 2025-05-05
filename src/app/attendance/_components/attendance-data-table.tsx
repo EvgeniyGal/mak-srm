@@ -70,7 +70,8 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
   const [dateFilter, setDateFilter] = React.useState<Date | undefined>(undefined);
-  const [classFilter, setClassFilter] = React.useState<string>(""); // Class ID for filtering
+  // Use "all" as the value for showing all classes, instead of ""
+  const [classFilter, setClassFilter] = React.useState<string>("all");
 
   const table = useReactTable({
     data,
@@ -103,8 +104,8 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
       filtered = filtered.filter(record => record.date === dateString);
     }
 
-    // Apply class filter
-    if (classFilter) {
+    // Apply class filter (ignore if "all")
+    if (classFilter && classFilter !== "all") {
       filtered = filtered.filter(record => record.classId === classFilter);
     }
 
@@ -174,7 +175,8 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                   <SelectValue placeholder="Всі заняття" />
               </SelectTrigger>
               <SelectContent>
-                  <SelectItem value="">Всі заняття</SelectItem>
+                   {/* Changed value from "" to "all" */}
+                  <SelectItem value="all">Всі заняття</SelectItem>
                   {availableClasses.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
                   ))}
