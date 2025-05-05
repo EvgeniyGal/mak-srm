@@ -129,12 +129,6 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
     },
      cell: ({ row }) => <div className="pl-4">{row.getValue("lastName")}</div>,
   },
-   {
-    accessorKey: "children",
-    header: "Діти",
-    cell: ChildrenCell, // Use the custom cell component
-    enableSorting: false,
-  },
   {
     accessorKey: "phone",
     header: "Номер телефону",
@@ -163,6 +157,12 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
         <div className="truncate max-w-[200px]">{row.getValue("comment")}</div> // Limit width
     ),
      enableSorting: false,
+  },
+   {
+    accessorKey: "children",
+    header: "Діти",
+    cell: ChildrenCell, // Use the custom cell component
+    enableSorting: false,
   },
   {
     id: "actions",
