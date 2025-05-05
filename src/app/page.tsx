@@ -75,6 +75,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     });
 
     // 4. Get Today's Attendance Records and Group Them
+    // The query requires an index on date (ASC) and recordedAt (DESC).
     const todayAttendanceQuery = query(attendanceCol, where("date", "==", todayString), orderBy("recordedAt", "desc"));
     const todayAttendanceSnapshot = await getDocs(todayAttendanceQuery);
 
@@ -93,7 +94,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             clientId: data.clientId || 'N/A',
             clientFirstName: data.clientFirstName || '',
             clientLastName: data.clientLastName || '',
-            recordedAt: data.recordedAt instanceof Timestamp ? data.recordedAt : null,
+            recordedAt: data.recordedAt instanceof Timestamp ? data.recordedAt.toDate().toISOString() : null, // Store as ISO string
         };
 
         if (!todayAttendanceGrouped[record.className]) {
@@ -115,8 +116,9 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
      if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
             return { data: null, error: "Помилка доступу до даних. Перевірте дозволи." };
      }
+     // More specific index error check for attendance query
      if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
-         if (error.message.includes('attendance') || error.message.includes('recordedAt') || error.message.includes('date')) {
+         if (error.message.includes('attendance') && error.message.includes('recordedAt') && error.message.includes('date')) {
               return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
          }
          return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для одного із запитів. Перевірте консоль Firebase." };
@@ -239,17 +241,14 @@ export default async function DashboardPage() {
                              </div>
                            </AccordionTrigger>
                            <AccordionContent>
-                                <ul className="space-y-1 pl-4 text-sm text-muted-foreground">
+                                <ul className="space-y-2 pl-4 text-sm text-foreground"> {/* Increased space-y */}
                                     {records.map((record) => (
                                          <li key={record.id} className="flex justify-between items-center">
-                                            <span>{record.childName}</span>
-                                             {record.recordedAt instanceof Timestamp ? (
-                                                <span className="text-xs ml-2">
-                                                    {format(record.recordedAt.toDate(), "HH:mm", { locale: uk })}
-                                                </span>
-                                              ) : (
-                                                 <span className="text-xs ml-2 text-muted-foreground italic">N/A</span>
-                                              )}
+                                            <div>
+                                                <span>{record.childName}</span>
+                                                <span className="text-xs text-muted-foreground ml-2">({record.clientFirstName} {record.clientLastName})</span>
+                                            </div>
+                                            {/* Time removed */}
                                          </li>
                                     ))}
                                 </ul>
