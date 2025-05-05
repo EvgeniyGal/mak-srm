@@ -64,3 +64,29 @@ export const classSchema = z.object({
 });
 
 export type ClassInput = z.infer<typeof classSchema>;
+
+
+// --- Schemas for Teachers ---
+
+// Schema for a reference to a class assigned to a teacher
+export const teacherClassReferenceSchema = z.object({
+    id: z.string().min(1, { message: "ID заняття обов'язковий" }),
+    title: z.string().min(1, { message: "Назва заняття обов'язкова" }),
+});
+
+export type TeacherClassReferenceInput = z.infer<typeof teacherClassReferenceSchema>;
+
+
+// Main schema for the Teacher document
+export const teacherSchema = z.object({
+    firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
+    lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
+    phone: z.string()
+             .min(10, { message: "Номер телефону повинен містити щонайменше 10 символів" })
+             .regex(phoneRegex, { message: "Неправильний формат номера телефону" })
+             .optional().or(z.literal('')), // Optional phone
+    email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional email
+    assignedClasses: z.array(teacherClassReferenceSchema).optional().default([]), // Array of assigned class references
+});
+
+export type TeacherInput = z.infer<typeof teacherSchema>;

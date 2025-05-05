@@ -1,0 +1,155 @@
+// src/app/teachers/page.tsx
+import {
+  collection,
+  getDocs,
+  query,
+  orderBy,
+  Timestamp,
+  QuerySnapshot,
+  DocumentData
+} from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { TeachersDataTable } from './_components/teachers-data-table';
+import { columns } from './_components/columns';
+import { AddTeacherDialog } from './_components/add-teacher-dialog';
+import type { Teacher, TeacherClassReference } from './types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertTriangle, UserCog } from 'lucide-react'; // Changed icon
+import { Loading } from '@/components/ui/loading';
+import { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: "Викладачі - МАК клуб", // Changed title
+};
+
+// Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
+const formatTimestamp = (value: Timestamp | Date | string | undefined | null): string | undefined => {
+    if (!value) return undefined;
+    try {
+      if (value instanceof Timestamp) {
+        return value.toDate().toISOString();
+      } else if (value instanceof Date) {
+        return value.toISOString();
+      } else if (typeof value === 'string') {
+        const date = new Date(value);
+        if (!isNaN(date.getTime())) {
+          return date.toISOString();
+        }
+      }
+      return undefined;
+    } catch (e) {
+      console.error("Error converting timestamp/date:", e);
+      return undefined;
+    }
+};
+
+// Helper to process assigned classes references array
+const processAssignedClasses = (assignedClassesData: any[] | undefined): TeacherClassReference[] => {
+    if (!assignedClassesData || !Array.isArray(assignedClassesData)) {
+        return [];
+    }
+    return assignedClassesData.map((classRef: any) => ({
+        id: classRef.id || '',
+        title: classRef.title || 'N/A',
+    }));
+};
+
+async function getTeachers(): Promise<{ data: Teacher[], error: string | null }> {
+    if (!db) {
+        console.error("Firestore database instance is not available in getTeachers.");
+        return { data: [], error: "Не вдалося підключитися до бази даних." };
+    }
+    try {
+        const teachersCol = collection(db, 'teachers'); // Changed collection name
+        const q = query(teachersCol, orderBy('lastName', 'asc')); // Sort by last name
+        const teachersSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
+
+        const teachersList = teachersSnapshot.docs.map(doc => {
+            const data = doc.data();
+
+            const createdAtString = formatTimestamp(data.createdAt);
+            const updatedAtString = formatTimestamp(data.updatedAt);
+            const assignedClassesArray = processAssignedClasses(data.assignedClasses);
+
+            return {
+                id: doc.id,
+                firstName: data.firstName || 'N/A',
+                lastName: data.lastName || 'N/A',
+                phone: data.phone || '',
+                email: data.email || '',
+                assignedClasses: assignedClassesArray,
+                createdAt: createdAtString,
+                updatedAt: updatedAtString,
+            } satisfies Teacher;
+        });
+        return { data: teachersList, error: null };
+    } catch (error: any) {
+        console.error("Error fetching teachers:", error);
+         if (error.code === 'permission-denied') {
+            return { data: [], error: "Немає дозволу на читання даних викладачів." };
+        }
+        if (error.code === 'unauthenticated') {
+             return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
+        }
+        if (error.code === 'invalid-argument' && error.message.includes('index')) {
+             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
+        }
+        return { data: [], error: "Не вдалося завантажити дані викладачів. Спробуйте оновити сторінку." };
+    }
+}
+
+export default async function TeachersPage() {
+  const { data: teachers, error } = await getTeachers();
+  const dbConnectionFailed = !db;
+  const isDataEmpty = !error && teachers.length === 0;
+
+   const renderContent = () => {
+         if (dbConnectionFailed) {
+            return (
+                <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Помилка конфігурації</AlertTitle>
+                    <AlertDescription>
+                        Не вдалося підключитися до бази даних. Будь ласка, перевірте конфігурацію Firebase.
+                    </AlertDescription>
+                </Alert>
+            );
+        }
+        if (error) {
+             return (
+                 <Alert variant="destructive">
+                     <AlertTriangle className="h-4 w-4" />
+                     <AlertTitle>Помилка завантаження даних</AlertTitle>
+                     <AlertDescription>{error}</AlertDescription>
+                 </Alert>
+             );
+         }
+         if (isDataEmpty && !error) {
+             return (
+                 <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
+                    <UserCog className="h-4 w-4" />
+                    <AlertTitle>Немає даних</AlertTitle>
+                    <AlertDescription>Ще не додано жодного викладача. Натисніть "Додати викладача", щоб почати.</AlertDescription>
+                 </Alert>
+             );
+        }
+        if (teachers.length > 0) {
+            return <TeachersDataTable columns={columns} data={teachers} />;
+        }
+         if (!error && !isDataEmpty && teachers.length === 0) {
+            return <Loading message="Завантаження викладачів..."/>;
+         }
+
+         return <Loading />; // Default fallback
+    }
+
+   return (
+    <div className="container mx-auto py-10">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold">Викладачі</h1>
+        <AddTeacherDialog />
+      </div>
+       {renderContent()}
+    </div>
+  );
+};
