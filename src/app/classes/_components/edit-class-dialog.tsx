@@ -63,21 +63,21 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
    // Reset form when the class data changes or dialog opens/closes
    useEffect(() => {
     if (isOpen && classItem) {
-        // Use optional chaining and nullish coalescing for safety
-       const scheduleFromProp = classItem.schedule ?? [];
-       // Ensure schedule has IDs, generate if missing. Default to one empty entry if array is empty.
-       const initialSchedule = (scheduleFromProp.length > 0 ? scheduleFromProp : [{ id: `temp-new-${Date.now()}`, day: "", time: "" }]).map(entry => ({
+        const scheduleFromProp = classItem.schedule ?? [];
+        // Ensure schedule has IDs. Generate temporary unique IDs for missing ones.
+        // Default to one entry with a temporary ID if the array is initially empty.
+        const initialSchedule = (scheduleFromProp.length > 0 ? scheduleFromProp : [{ day: "", time: "" }]).map((entry, index) => ({
             ...entry,
-            // Ensure ID exists, generate a unique one if missing or temporary
-            // Use a more specific prefix for temporary IDs generated during edit
-            id: entry.id && typeof entry.id === 'string' && !entry.id.startsWith('temp-')
+            // Ensure ID exists and is unique for React keys, using a temp prefix for clarity
+            id: entry.id && typeof entry.id === 'string' && entry.id.length > 0
                 ? entry.id
-                : `temp-edit-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-       }));
+                : `temp-edit-${Date.now()}-${index}` // Use index for more predictable temp IDs
+        }));
+
 
        // Reset the entire form with new default values from classItem
        form.reset({
-         title: classItem.title ?? "", // Add nullish coalescing
+         title: classItem.title ?? "",
          capacity: classItem.capacity ?? 1,
          latency: classItem.latency ?? "",
          schedule: initialSchedule, // Reset schedule array in form state
@@ -86,16 +86,11 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
          teachers: classItem.teachers ?? [],
        });
 
-       // Explicitly replace the field array state to sync with the reset form state
-       // Make sure `replace` is stable or included in dependency array if it's not
-       replace(initialSchedule);
-
-       // Optional: Trigger validation after reset if needed immediately
-       // form.trigger();
+        // Explicitly replace field array state to sync with form reset
+        replace(initialSchedule);
 
     } else if (!isOpen) {
-         // Optionally reset form when dialog closes to clear validation errors etc.
-         // Use a default empty schedule structure
+         // Reset form when dialog closes
          const defaultSchedule = [{ id: `temp-close-${Date.now()}`, day: "", time: "" }];
          form.reset({
              title: "",
@@ -105,11 +100,10 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
              children: [],
              teachers: [],
          });
-         replace(defaultSchedule); // Reset field array too
+         replace(defaultSchedule);
     }
-   // Only re-run the effect if `isOpen` or `classItem` changes.
-   // form.reset and replace are stable functions from react-hook-form and don't need to be dependencies.
-  }, [classItem, isOpen]);
+  // Re-run only if `isOpen` or `classItem` changes. `replace` and `form.reset` are stable.
+  }, [classItem, isOpen, replace, form.reset]);
 
   const { isSubmitting, errors } = form.formState;
    // Log form errors for easier debugging
@@ -122,21 +116,23 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
 
   async function onSubmit(values: EditClassFormInput) {
      console.log("Attempting to submit updated class values:", values);
-     // Update all editable fields including the schedule
-     // Children and teachers are still managed via their dedicated dialogs, but we pass the existing arrays
+
+     // Prepare schedule entries with permanent IDs if needed
+     const scheduleWithPermanentIds = values.schedule.map((entry, index) => ({
+         ...entry,
+         // Assign new permanent ID only if it's a temporary one
+         id: entry.id && typeof entry.id === 'string' && entry.id.startsWith('temp-')
+            ? `perm-${Date.now()}-${index}-${Math.random().toString(36).substring(2, 7)}`
+            : entry.id,
+     }));
+
+
      const valuesToUpdate = {
         title: values.title,
         capacity: values.capacity,
         latency: values.latency,
-        // Ensure all schedule entries have a unique, non-temporary ID before updating
-        schedule: values.schedule.map(entry => ({
-            ...entry,
-             // Assign new IDs if temporary or missing (using a final prefix)
-             id: entry.id && typeof entry.id === 'string' && !entry.id.startsWith('temp-')
-                ? entry.id
-                : `final-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-        })),
-        // Keep existing children/teachers from the original item prop, NOT from form values
+        schedule: scheduleWithPermanentIds, // Use schedule with possibly updated IDs
+        // Keep existing children/teachers from the original item prop
         children: classItem.children ?? [],
         teachers: classItem.teachers ?? [],
      };
@@ -155,18 +151,18 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
      try {
         const classRef = doc(db, "classes", classItem.id);
         await updateDoc(classRef, {
-            ...valuesToUpdate, // Update all fields from the sanitized object
+            ...valuesToUpdate,
             updatedAt: Timestamp.now(),
         });
          console.log("Class updated successfully:", classItem.id);
 
-        onOpenChange(false); // Close dialog on success
+        onOpenChange(false);
         toast({
            title: "Заняття оновлено",
            description: `"${values.title}" успішно оновлено.`,
             variant: "default",
         });
-         window.location.reload(); // Simple refresh (consider better state management later)
+         window.location.reload(); // Consider better state management later
      } catch (error) {
         console.error("Не вдалося оновити заняття:", error);
         const zodError = error instanceof z.ZodError ? error.errors : null;
@@ -340,5 +336,3 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
     </Dialog>
   );
 }
-
-    

@@ -45,17 +45,28 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
     }
 };
 
-// Helper to process schedule array
-const processSchedule = (scheduleData: any[] | undefined): ScheduleEntry[] => {
+// Helper to process schedule array - Updated to handle missing IDs more safely on server
+const processSchedule = (scheduleData: any[] | undefined, docId: string): ScheduleEntry[] => {
   if (!scheduleData || !Array.isArray(scheduleData)) {
     return [];
   }
-  return scheduleData.map((entry: any) => ({
-    id: entry.id || `${Date.now()}-${Math.random()}`, // Ensure id exists
-    day: entry.day || 'N/A',
-    time: entry.time || 'N/A',
-  }));
+  return scheduleData.map((entry: any, index: number) => {
+    let id = entry.id;
+    if (!id || typeof id !== 'string' || id.length === 0) {
+        // Log a warning on the server instead of generating an ID
+        console.warn(`Missing or invalid schedule entry ID for class ${docId} at index ${index}. Using a placeholder.`);
+        // Use a deterministic placeholder or index-based ID for server rendering,
+        // but rely on client-side or Firestore to assign permanent IDs.
+        id = `missing-id-${index}`;
+    }
+    return {
+      id: id,
+      day: entry.day || 'N/A',
+      time: entry.time || 'N/A',
+    };
+  });
 };
+
 
 // Helper to process children references array
 const processChildrenReferences = (childrenData: any[] | undefined): ClassChildReference[] => {
@@ -94,18 +105,19 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
 
         const classesList = classesSnapshot.docs.map(doc => {
             const data = doc.data();
+            const docId = doc.id; // Get document ID for logging
 
             // Convert timestamps
             const createdAtString = formatTimestamp(data.createdAt);
             const updatedAtString = formatTimestamp(data.updatedAt);
 
-            // Process arrays
-            const scheduleArray = processSchedule(data.schedule);
+            // Process arrays, passing docId for better logging in processSchedule
+            const scheduleArray = processSchedule(data.schedule, docId);
             const childrenRefsArray = processChildrenReferences(data.children);
             const teacherRefsArray = processTeacherReferences(data.teachers); // Process teachers
 
             return {
-                id: doc.id,
+                id: docId,
                 title: data.title || 'N/A',
                 capacity: typeof data.capacity === 'number' ? data.capacity : 0,
                 latency: data.latency || 'N/A',
@@ -133,9 +145,11 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
 }
 
 export default async function ClassesPage() {
+  // Fetch data within the component or ensure it's handled correctly if pre-fetched
   const { data: classes, error } = await getClasses();
   const dbConnectionFailed = !db;
-  const isDataEmpty = !error && classes.length === 0;
+  // Check if classes is explicitly null or undefined before checking length
+  const isDataEmpty = !error && (!classes || classes.length === 0);
 
    const renderContent = () => {
          if (dbConnectionFailed) {
@@ -158,7 +172,12 @@ export default async function ClassesPage() {
                  </Alert>
              );
          }
-         if (isDataEmpty && !error) {
+         // Modify condition to explicitly check if classes array exists and has items
+         if (!isDataEmpty && classes && classes.length > 0) {
+            // Pass classes data to the table
+            return <ClassesDataTable columns={columns} data={classes} />;
+        }
+        if (isDataEmpty && !error) {
              return (
                  <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
                     <BookOpen className="h-4 w-4" />
@@ -167,16 +186,8 @@ export default async function ClassesPage() {
                  </Alert>
              );
         }
-        if (classes.length > 0) {
-            // Pass classes data to the table
-            return <ClassesDataTable columns={columns} data={classes} />;
-        }
-         // Fallback loading state
-         if (!error && !isDataEmpty && classes.length === 0) {
-            return <Loading message="Завантаження занять..."/>;
-         }
-
-         return <Loading />; // Default fallback
+         // Fallback loading state if data is still being fetched or an unexpected state occurred
+         return <Loading message="Завантаження занять..."/>;
     }
 
    return (
