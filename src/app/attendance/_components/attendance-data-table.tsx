@@ -42,14 +42,17 @@ interface AttendanceDataTableProps {
   availableClasses: Pick<Class, 'id' | 'title'>[]; // Pass available classes for filtering
 }
 
-// Define a custom global filter function (adjust as needed)
+// Define a custom global filter function
 const globalFilterFn: FilterFn<AttendanceRecord> = (row, columnId, filterValue) => {
   const value = filterValue.toLowerCase();
   const childName = row.original.childName?.toLowerCase() || '';
   const className = row.original.className?.toLowerCase() || '';
+  const clientFirstName = row.original.clientFirstName?.toLowerCase() || '';
+  const clientLastName = row.original.clientLastName?.toLowerCase() || '';
+  const clientFullName = `${clientFirstName} ${clientLastName}`;
   // Date filtering is handled separately by column filter
 
-  return childName.includes(value) || className.includes(value);
+  return childName.includes(value) || className.includes(value) || clientFullName.includes(value);
 };
 
 // Function to get the correct Ukrainian plural form for "запис" (record)
@@ -76,26 +79,24 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
     data,
     columns,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters, // Let react-table manage column filters
+    onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
-    globalFilterFn: globalFilterFn, // Apply global text filter
+    globalFilterFn: globalFilterFn,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(), // Ensure this is included and correctly applies filters
+    getFilteredRowModel: getFilteredRowModel(),
     state: {
       sorting,
-      columnFilters, // Pass columnFilters state to the table
+      columnFilters,
       globalFilter,
     },
-    // manualFiltering: false, // Remove manual filtering flag
     enableRowSelection: false,
   });
 
    // Effect to update columnFilters when dateFilter changes
    React.useEffect(() => {
     const dateString = dateFilter ? format(dateFilter, 'yyyy-MM-dd') : undefined;
-    // Update the 'date' column filter in the columnFilters state
     setColumnFilters(prev => {
         const otherFilters = prev.filter(f => f.id !== 'date');
         return dateString ? [...otherFilters, { id: 'date', value: dateString }] : otherFilters;
@@ -105,7 +106,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
    // Effect to update columnFilters when classFilter changes
    React.useEffect(() => {
     const classValue = classFilter === 'all' ? undefined : classFilter;
-    // Update the 'classId' column filter in the columnFilters state
     setColumnFilters(prev => {
         const otherFilters = prev.filter(f => f.id !== 'classId');
         return classValue ? [...otherFilters, { id: 'classId', value: classValue }] : otherFilters;
@@ -113,7 +113,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
    }, [classFilter]);
 
 
-  // Total records should now reflect the filtered rows from the table model
   const totalRecords = table.getFilteredRowModel().rows.length;
   const pagination = table.getState().pagination;
 
@@ -156,7 +155,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                   <SelectValue placeholder="Всі заняття" />
               </SelectTrigger>
               <SelectContent>
-                   {/* Value "all" to show all */}
                   <SelectItem value="all">Всі заняття</SelectItem>
                   {availableClasses.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
@@ -168,7 +166,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
          <div className="relative flex-1 min-w-[200px]">
              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтр за ім'ям/заняттям..."
+              placeholder="Фільтр за ім'ям/заняттям/батьком..." // Updated placeholder
               value={globalFilter}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10"
@@ -198,7 +196,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             ))}
           </TableHeader>
           <TableBody>
-            {/* Use the rows from the table model directly */}
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
                   <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
@@ -215,7 +212,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  {/* Check if the original data was empty vs. filters causing no results */}
                   {data.length === 0 ? "Немає записів відвідуваності." : "Немає результатів за фільтрами."}
                 </TableCell>
               </TableRow>
@@ -226,7 +222,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
 
       {/* Pagination */}
       <div className="flex items-center justify-end space-x-2 py-4">
-         {/* Display the correct total count based on filtered rows */}
          <div className="flex-1 text-sm text-muted-foreground">
             Сторінка {pagination.pageIndex + 1} з {table.getPageCount()}. Загалом {totalRecords} {getRecordPlural(totalRecords)}.
         </div>

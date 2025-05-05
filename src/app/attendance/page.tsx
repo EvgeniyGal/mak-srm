@@ -6,7 +6,9 @@ import {
   orderBy,
   Timestamp,
   QuerySnapshot,
-  DocumentData
+  DocumentData,
+  getDoc,
+  doc
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { AttendanceDataTable } from './_components/attendance-data-table';
@@ -14,6 +16,7 @@ import { columns } from './_components/columns';
 import { AddAttendanceDialog } from './_components/add-attendance-dialog';
 import type { AttendanceRecord } from './types';
 import type { Class } from '@/app/classes/types';
+import type { Client } from '@/app/clients/types'; // Import Client type
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, UserCheck } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
@@ -52,35 +55,43 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error
         return { data: [], error: "Не вдалося підключитися до бази даних." };
     }
     try {
+        // Fetch all clients first to avoid multiple reads inside the loop
+        const clientsMap = new Map<string, Pick<Client, 'firstName' | 'lastName'>>();
+        const clientsCol = collection(db, 'clients');
+        const clientsSnapshot = await getDocs(clientsCol);
+        clientsSnapshot.forEach(doc => {
+            const data = doc.data() as Client;
+            clientsMap.set(doc.id, { firstName: data.firstName, lastName: data.lastName });
+        });
+
+
         const attendanceCol = collection(db, 'attendance');
-        // Order only by date descending to avoid needing a composite index for now.
-        // The ideal solution is to create the composite index in Firestore.
         const q = query(attendanceCol, orderBy('date', 'desc'));
         const attendanceSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
         const attendanceList = attendanceSnapshot.docs.map(doc => {
             const data = doc.data();
 
-            // Ensure date is in YYYY-MM-DD format, handle potential Timestamp
             let dateString = data.date;
              if (data.date instanceof Timestamp) {
                  dateString = format(data.date.toDate(), 'yyyy-MM-dd');
             } else if (data.date instanceof Date) {
                  dateString = format(data.date, 'yyyy-MM-dd');
             } else if (typeof data.date === 'string' && data.date.includes('T')) {
-                // Handle ISO string dates if they somehow occur
                  try {
                      dateString = format(new Date(data.date), 'yyyy-MM-dd');
                  } catch {
-                     dateString = 'Invalid Date'; // Fallback
+                     dateString = 'Invalid Date';
                  }
             } else if (typeof dateString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
                  console.warn(`Invalid date format found for record ${doc.id}:`, data.date);
-                 dateString = 'Invalid Date'; // Fallback for clearly invalid formats
+                 dateString = 'Invalid Date';
             }
 
-
             const recordedAtString = formatTimestamp(data.recordedAt);
+
+            // Get client names from the map
+            const clientInfo = clientsMap.get(data.clientId) || { firstName: 'Н/Д', lastName: '' };
 
             return {
                 id: doc.id,
@@ -90,7 +101,9 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error
                 childId: data.childId || 'N/A',
                 childName: data.childName || 'N/A',
                 clientId: data.clientId || 'N/A',
-                recordedAt: recordedAtString, // Pass serialized timestamp
+                clientFirstName: clientInfo.firstName, // Add client first name
+                clientLastName: clientInfo.lastName, // Add client last name
+                recordedAt: recordedAtString,
             } satisfies AttendanceRecord;
         });
         return { data: attendanceList, error: null };
@@ -102,12 +115,8 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecord[], error
         if (error.code === 'unauthenticated') {
              return { data: [], error: "Помилка автентифікації. Потрібно ввійти." };
         }
-        if (error.code === 'failed-precondition' && error.message.includes('index')) {
-             // This specific error code often means a required index is missing.
+        if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
              return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Будь ласка, створіть індекс у консолі Firebase (посилання може бути у консолі помилок)." };
-        }
-        if (error.code === 'invalid-argument' && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
         }
         return { data: [], error: "Не вдалося завантажити дані відвідуваності. Спробуйте оновити сторінку." };
     }
@@ -155,27 +164,9 @@ export default async function AttendancePage() {
                  </Alert>
              );
          }
-        // Don't show "No data" immediately, wait for records to load
-        // if (isDataEmpty && !error) {
-        //      return (
-        //          <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
-        //             <UserCheck className="h-4 w-4" />
-        //             <AlertTitle>Немає даних</AlertTitle>
-        //             <AlertDescription>Ще не записано жодної відвідуваності. Натисніть "Відмітити відвідуваність", щоб почати.</AlertDescription>
-        //          </Alert>
-        //      );
-        // }
 
         // Always render the table, it will show "No data" message internally if needed
-        // Pass attendanceRecords and availableClasses to the table
         return <AttendanceDataTable columns={columns} data={attendanceRecords} availableClasses={availableClasses} />;
-
-        // Fallback loading state (less likely needed if table handles empty state)
-        // if (!error && attendanceRecords.length === 0) {
-        //    return <Loading message="Завантаження записів відвідуваності..."/>;
-        // }
-
-        // return <Loading />; // Default fallback
     }
 
    return (

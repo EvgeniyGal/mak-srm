@@ -26,7 +26,12 @@ function FormattedDate({ dateValue }: { dateValue: string | Date | any }) {
                 // Handle Firestore Timestamp object
                 date = new Date(dateValue.seconds * 1000 + (dateValue.nanoseconds || 0) / 1_000_000);
             } else if (typeof dateValue === 'string') {
-                 date = parseISO(dateValue);
+                 // Try parsing ISO string
+                 date = new Date(dateValue);
+                 // Check if parsing was successful
+                 if (isNaN(date.getTime())) {
+                    date = null;
+                 }
             }
 
             if (date) {
@@ -36,7 +41,7 @@ function FormattedDate({ dateValue }: { dateValue: string | Date | any }) {
                 setFormattedDate("Невірно");
             }
         } catch (e) {
-            console.error("Error parsing recordedAt:", dateValue, e);
+            console.error("Error parsing/formatting recordedAt:", dateValue, e);
             setFormattedDate("Помилка");
         }
     }, [dateValue]); // Re-run effect if dateValue changes
@@ -88,7 +93,14 @@ export const columns: ColumnDef<AttendanceRecord>[] = [
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
-    cell: ({ row }) => <div className="pl-4 font-medium">{row.getValue("childName")}</div>,
+    cell: ({ row }) => (
+        <div className="pl-4">
+            <div className="font-medium">{row.original.childName}</div>
+            <div className="text-xs text-muted-foreground">
+                {row.original.clientFirstName} {row.original.clientLastName}
+            </div>
+        </div>
+    ),
   },
   {
     accessorKey: "className",

@@ -39,18 +39,26 @@ import { cn } from "@/lib/utils";
 import { addAttendanceFormSchema, type AddAttendanceFormInput } from "@/lib/validators";
 import type { Class, ClassChildReference } from "@/app/classes/types";
 import type { AttendanceRecord } from "../types";
+import type { Client } from "@/app/clients/types"; // Import Client type
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip
 
 interface ClassOption extends Pick<Class, 'id' | 'title' | 'children'> {}
+
+// Interface combining child ref with potential client info
+interface ChildWithClientInfo extends ClassChildReference {
+    clientFirstName?: string;
+    clientLastName?: string;
+}
 
 export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [selectedClassChildren, setSelectedClassChildren] = useState<ClassChildReference[]>([]);
+  const [selectedClassChildren, setSelectedClassChildren] = useState<ChildWithClientInfo[]>([]); // Updated type
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
   const [isLoadingChildren, setIsLoadingChildren] = useState(false);
   const [alreadyAttended, setAlreadyAttended] = useState<Set<string>>(new Set()); // child IDs already marked for this date/class
+  const [clientsCache, setClientsCache] = useState<Map<string, Pick<Client, 'firstName' | 'lastName'>>>(new Map()); // Cache for client names
   const { toast } = useToast();
   const isDbAvailable = !!db;
 
@@ -78,7 +86,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         const classOptions: ClassOption[] = classesSnapshot.docs.map(doc => ({
           id: doc.id,
           title: doc.data().title,
-          children: doc.data().children || [], // Ensure children array exists
+          children: doc.data().children || [],
         }));
         setClasses(classOptions);
       } catch (error) {
@@ -89,7 +97,34 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
       }
     }
     fetchClasses();
-  }, [isOpen, isDbAvailable, toast]); // Use isDbAvailable
+  }, [isOpen, isDbAvailable, toast]);
+
+   // Function to fetch client names and update cache
+  const fetchAndCacheClientNames = useCallback(async (clientIds: string[]) => {
+    if (!db) return;
+    const newClientsCache = new Map(clientsCache);
+    const idsToFetch = clientIds.filter(id => !newClientsCache.has(id));
+
+    if (idsToFetch.length === 0) return newClientsCache; // All names are cached
+
+    try {
+      const clientPromises = idsToFetch.map(id => getDoc(doc(db, 'clients', id)));
+      const clientDocs = await Promise.all(clientPromises);
+
+      clientDocs.forEach((clientDoc) => {
+        if (clientDoc.exists()) {
+          const clientData = clientDoc.data() as Client;
+          newClientsCache.set(clientDoc.id, { firstName: clientData.firstName, lastName: clientData.lastName });
+        }
+      });
+      setClientsCache(newClientsCache); // Update state cache
+      return newClientsCache; // Return updated cache
+    } catch (error) {
+      console.error("Не вдалося завантажити імена клієнтів:", error);
+      toast({ title: "Помилка", description: "Не вдалося завантажити імена батьків.", variant: "destructive" });
+      return newClientsCache; // Return potentially partially updated cache
+    }
+  }, [db, toast, clientsCache]); // Depend on existing cache
 
   // Fetch children for the selected class and check existing attendance
   useEffect(() => {
@@ -97,13 +132,29 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
       if (!selectedClassId || !selectedDate || !db) {
         setSelectedClassChildren([]);
         setAlreadyAttended(new Set());
-        form.setValue('attendedChildren', {}); // Reset checkbox state
+        form.setValue('attendedChildren', {});
         return;
       }
 
       setIsLoadingChildren(true);
       const selectedClass = classes.find(c => c.id === selectedClassId);
-      setSelectedClassChildren(selectedClass?.children || []);
+      const childrenRefs = selectedClass?.children || [];
+
+      // Fetch client names for the children in the selected class
+      const clientIds = childrenRefs.map(child => child.clientId);
+      const updatedClientsCache = await fetchAndCacheClientNames(clientIds);
+
+      // Map children refs to include client names
+       const childrenWithClientInfo: ChildWithClientInfo[] = childrenRefs.map(childRef => {
+           const clientInfo = updatedClientsCache.get(childRef.clientId);
+           return {
+               ...childRef,
+               clientFirstName: clientInfo?.firstName,
+               clientLastName: clientInfo?.lastName,
+           };
+       });
+       setSelectedClassChildren(childrenWithClientInfo);
+
 
       // Check for existing attendance records for this class and date
       const dateString = format(selectedDate, 'yyyy-MM-dd');
@@ -120,7 +171,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
         // Pre-fill checkboxes based on fetched attendance and selected class children
         const initialAttended: Record<string, boolean> = {};
-        (selectedClass?.children || []).forEach(child => {
+        childrenWithClientInfo.forEach(child => {
              initialAttended[child.id] = attendedIds.has(child.id);
         });
         form.setValue('attendedChildren', initialAttended);
@@ -129,14 +180,14 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         console.error("Не вдалося перевірити існуючі записи відвідуваності:", error);
         toast({ title: "Помилка", description: "Не вдалося перевірити існуючі записи.", variant: "destructive" });
         setAlreadyAttended(new Set());
-        form.setValue('attendedChildren', {}); // Reset on error
+        form.setValue('attendedChildren', {});
       } finally {
         setIsLoadingChildren(false);
       }
     }
 
     updateChildrenAndAttendance();
-  }, [selectedClassId, selectedDate, classes, isDbAvailable, toast, form]); // Use isDbAvailable
+  }, [selectedClassId, selectedDate, classes, isDbAvailable, toast, form, fetchAndCacheClientNames]); // Include fetchAndCacheClientNames
 
 
   async function onSubmit(values: AddAttendanceFormInput) {
@@ -164,33 +215,30 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
     for (const childId in values.attendedChildren) {
         const attended = values.attendedChildren[childId];
-        const childRef = selectedClassChildren.find(c => c.id === childId);
+        const childInfo = selectedClassChildren.find(c => c.id === childId); // Use the enriched child info
 
-        if (!childRef) continue; // Skip if child somehow not found in selected class
+        if (!childInfo) continue;
 
-        // Document ID combines date, classId, and childId for potential quick lookups/overwrites
-        // Using a structured ID format: YYYY-MM-DD_classId_childId
         const docId = `${dateString}_${values.classId}_${childId}`;
         const attendanceDocRef = doc(attendanceCol, docId);
 
         if (attended && !alreadyAttended.has(childId)) {
-            // Add new attendance record
             batch.set(attendanceDocRef, {
                 date: dateString,
                 classId: values.classId,
                 className: selectedClass.title,
                 childId: childId,
-                childName: childRef.firstName,
-                clientId: childRef.clientId,
+                childName: childInfo.firstName,
+                clientId: childInfo.clientId,
+                clientFirstName: childInfo.clientFirstName || 'Н/Д', // Include client name
+                clientLastName: childInfo.clientLastName || '', // Include client name
                 recordedAt: Timestamp.now(),
             });
             recordsAddedCount++;
         } else if (!attended && alreadyAttended.has(childId)) {
-            // Remove existing attendance record
             batch.delete(attendanceDocRef);
             recordsRemovedCount++;
         }
-        // No action needed if state hasn't changed (attended and already attended, or not attended and not already attended)
     }
 
 
@@ -198,7 +246,6 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         await batch.commit();
         console.log("Attendance batch committed successfully.");
 
-        // Don't reset form, keep selections but update `alreadyAttended` state for immediate feedback
         const newAlreadyAttended = new Set<string>();
         for (const childId in values.attendedChildren) {
             if (values.attendedChildren[childId]) {
@@ -207,14 +254,12 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         }
         setAlreadyAttended(newAlreadyAttended);
 
-
-        setIsOpen(false); // Close dialog after saving
+        setIsOpen(false);
         toast({
             title: "Відвідуваність збережено",
             description: `${recordsAddedCount > 0 ? `Додано ${recordsAddedCount} запис(ів). ` : ''}${recordsRemovedCount > 0 ? `Видалено ${recordsRemovedCount} запис(ів).` : ''}`,
             variant: "default",
         });
-        // Optional: Reload or revalidate data on the main page
          window.location.reload();
 
     } catch (error) {
@@ -276,10 +321,10 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                         <Calendar
                           mode="single"
                           selected={field.value}
-                          onSelect={(date) => date && field.onChange(date)} // Ensure date is not undefined
+                          onSelect={(date) => date && field.onChange(date)}
                           initialFocus
                           locale={uk}
-                           disabled={(date) => date > new Date()} // Disable future dates
+                           disabled={(date) => date > new Date()}
                         />
                       </PopoverContent>
                     </Popover>
@@ -330,13 +375,18 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                               <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3 shadow-sm">
                                 <FormControl>
                                    <Checkbox
-                                      checked={field.value ?? false} // Ensure checked is boolean
+                                      checked={field.value ?? false}
                                       onCheckedChange={field.onChange}
                                       id={`child-${child.id}`}
                                     />
                                 </FormControl>
                                 <FormLabel htmlFor={`child-${child.id}`} className="font-normal flex-1 cursor-pointer">
-                                  {child.firstName}
+                                   <div>
+                                       {child.firstName}
+                                        <div className="text-xs text-muted-foreground">
+                                             ({child.clientFirstName} {child.clientLastName})
+                                        </div>
+                                   </div>
                                 </FormLabel>
                                 {alreadyAttended.has(child.id) && (
                                     <TooltipProvider delayDuration={100}>

@@ -9,6 +9,8 @@ export interface AttendanceRecord extends DocumentData {
     childId: string;
     childName: string;
     clientId: string; // Parent client ID
+    clientFirstName: string; // Added client's first name
+    clientLastName: string; // Added client's last name
     recordedAt?: string | Date | Timestamp | null; // Timestamp when recorded
 }
 
@@ -20,4 +22,6 @@ export interface AttendanceInput {
     childId: string;
     childName: string;
     clientId: string;
+    clientFirstName: string; // Added
+    clientLastName: string; // Added
 }
