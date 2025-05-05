@@ -37,12 +37,14 @@ interface EditClassDialogProps {
 }
 
 // Form input only includes editable fields directly in this dialog
-type EditClassFormInput = Pick<ClassInput, 'title' | 'capacity' | 'latency'>;
+// Added teachers here to ensure it's part of the form data, although managed separately
+type EditClassFormInput = Pick<ClassInput, 'title' | 'capacity' | 'latency' | 'teachers'>;
 
 const editClassFormSchema = classSchema.pick({
     title: true,
     capacity: true,
     latency: true,
+    teachers: true, // Include teachers in the picked schema
 });
 
 
@@ -56,6 +58,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
       title: classItem.title,
       capacity: classItem.capacity,
       latency: classItem.latency,
+      teachers: classItem.teachers ?? [], // Initialize teachers
     },
   });
 
@@ -66,6 +69,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
         title: classItem.title,
         capacity: classItem.capacity,
         latency: classItem.latency,
+        teachers: classItem.teachers ?? [], // Reset teachers array as well
       });
     }
   }, [classItem, isOpen, form]);
@@ -73,7 +77,13 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
   const { isSubmitting } = form.formState;
 
   async function onSubmit(values: EditClassFormInput) {
-     console.log("Submitting updated class values:", values);
+     // Only update core fields from this form, teachers/schedule/children are managed via their dialogs
+     const valuesToUpdate = {
+        title: values.title,
+        capacity: values.capacity,
+        latency: values.latency,
+     };
+     console.log("Submitting updated class values:", valuesToUpdate);
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -88,7 +98,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
      try {
         const classRef = doc(db, "classes", classItem.id);
         await updateDoc(classRef, {
-            ...values, // Update only the fields from this form
+            ...valuesToUpdate, // Update only the fields from this form
             updatedAt: Timestamp.now(),
         });
          console.log("Class updated successfully");
@@ -118,7 +128,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
           <DialogTitle>Редагувати заняття</DialogTitle>
            <DialogDescription>
             {isDbAvailable
-                ? `Оновіть основні дані для "${classItem.title}". Розклад та діти керуються окремо.`
+                ? `Оновіть основні дані для "${classItem.title}". Розклад, діти та викладачі керуються окремо.` // Updated description
                 : 'База даних недоступна. Редагування неможливе.'
             }
           </DialogDescription>
@@ -166,7 +176,7 @@ export function EditClassDialog({ classItem, isOpen, onOpenChange }: EditClassDi
                 )}
                 />
 
-                {/* Schedule and Children are managed via their respective dialogs */}
+                {/* Schedule, Children, and Teachers are managed via their respective dialogs */}
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     Скасувати

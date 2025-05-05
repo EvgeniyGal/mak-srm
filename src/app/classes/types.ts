@@ -1,5 +1,6 @@
 // src/app/classes/types.ts
 import { DocumentData, Timestamp } from "firebase/firestore";
+import type { TeacherClassReference as TeacherRef } from "@/app/teachers/types"; // Import teacher reference type
 
 // Reference to a child enrolled in a class
 export interface ClassChildReference {
@@ -15,6 +16,10 @@ export interface ScheduleEntry {
     time: string; // Time (e.g., "10:00", "14:30")
 }
 
+// Reference to a teacher assigned to a class (re-using from teachers/types)
+export type ClassTeacherReference = TeacherRef;
+
+
 // Main interface for a Class document
 export interface Class extends DocumentData {
     id: string;
@@ -23,6 +28,7 @@ export interface Class extends DocumentData {
     latency: string; // Duration (e.g., "45 хвилин")
     children: ClassChildReference[]; // Array of references to enrolled children
     schedule: ScheduleEntry[]; // Array of schedule entries
+    teachers: ClassTeacherReference[]; // Array of references to assigned teachers
     createdAt?: string | Date | Timestamp | null; // Allow different types from Firestore/Serialization
     updatedAt?: string | Date | Timestamp | null;
 }

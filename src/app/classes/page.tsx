@@ -13,7 +13,7 @@ import { db } from '@/lib/firebase/config';
 import { ClassesDataTable } from './_components/classes-data-table'; // To be created
 import { columns } from './_components/columns'; // To be created
 import { AddClassDialog } from './_components/add-class-dialog'; // To be created
-import type { Class, ScheduleEntry, ClassChildReference } from './types';
+import type { Class, ScheduleEntry, ClassChildReference, ClassTeacherReference } from './types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, BookOpen } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
@@ -69,6 +69,19 @@ const processChildrenReferences = (childrenData: any[] | undefined): ClassChildR
     }));
 };
 
+// Helper to process teacher references array
+const processTeacherReferences = (teacherData: any[] | undefined): ClassTeacherReference[] => {
+    if (!teacherData || !Array.isArray(teacherData)) {
+        return [];
+    }
+    return teacherData.map((teacherRef: any) => ({
+        id: teacherRef.id || '',
+        firstName: teacherRef.firstName || 'N/A',
+        lastName: teacherRef.lastName || '',
+    }));
+};
+
+
 async function getClasses(): Promise<{ data: Class[], error: string | null }> {
     if (!db) {
         console.error("Firestore database instance is not available in getClasses.");
@@ -89,6 +102,7 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
             // Process arrays
             const scheduleArray = processSchedule(data.schedule);
             const childrenRefsArray = processChildrenReferences(data.children);
+            const teacherRefsArray = processTeacherReferences(data.teachers); // Process teachers
 
             return {
                 id: doc.id,
@@ -97,6 +111,7 @@ async function getClasses(): Promise<{ data: Class[], error: string | null }> {
                 latency: data.latency || 'N/A',
                 children: childrenRefsArray,
                 schedule: scheduleArray,
+                teachers: teacherRefsArray, // Add teachers array
                 createdAt: createdAtString,
                 updatedAt: updatedAtString,
             } satisfies Class;

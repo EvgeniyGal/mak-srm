@@ -55,6 +55,7 @@ export function AddClassDialog() {
       // Start with one empty schedule entry, ensure it has a temporary ID for the key prop
       schedule: [{ id: `temp-${Date.now()}`, day: "", time: "" }],
       children: [], // Initialize children as empty array
+      teachers: [], // Initialize teachers as empty array
     },
   });
 
@@ -90,6 +91,7 @@ export function AddClassDialog() {
           ...values,
           schedule: scheduleWithIds, // Save schedule with generated IDs
           children: [], // Ensure children is explicitly set if not handled elsewhere
+          teachers: [], // Ensure teachers is explicitly set
           createdAt: Timestamp.now(),
           updatedAt: Timestamp.now(),
         });

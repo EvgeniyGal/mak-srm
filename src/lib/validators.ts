@@ -31,6 +31,26 @@ export const clientSchema = z.object({ // Renamed from parentSchema
 export type ClientInput = z.infer<typeof clientSchema>; // Renamed from ParentInput
 
 
+// --- Schemas for Teachers ---
+
+// Schema for a reference to a class assigned to a teacher
+export const teacherClassReferenceSchema = z.object({
+    id: z.string().min(1, { message: "ID заняття обов'язковий" }),
+    title: z.string().min(1, { message: "Назва заняття обов'язкова" }),
+});
+
+export type TeacherClassReferenceInput = z.infer<typeof teacherClassReferenceSchema>;
+
+// Schema for a reference to a teacher assigned to a class (used in both Class and Teacher)
+export const classTeacherReferenceSchema = z.object({
+    id: z.string().min(1, { message: "ID викладача обов'язковий" }),
+    // Including names for easier display, though they might become stale if teacher name changes
+    firstName: z.string().min(1, { message: "Ім'я викладача обов'язкове" }),
+    lastName: z.string().min(1, { message: "Прізвище викладача обов'язкове" }),
+});
+export type ClassTeacherReferenceInput = z.infer<typeof classTeacherReferenceSchema>;
+
+
 // --- Schemas for Classes ---
 
 // Schema for a reference to a child enrolled in a class
@@ -61,21 +81,13 @@ export const classSchema = z.object({
   children: z.array(classChildReferenceSchema).optional().default([]), // Array of child references
   // Ensure schedule is an array of valid schedule entries, with at least one entry
   schedule: z.array(scheduleEntrySchema).min(1, { message: "Потрібен хоча б один запис у розкладі" }),
+  teachers: z.array(classTeacherReferenceSchema).optional().default([]), // Array of teacher references
 });
 
 export type ClassInput = z.infer<typeof classSchema>;
 
 
-// --- Schemas for Teachers ---
-
-// Schema for a reference to a class assigned to a teacher
-export const teacherClassReferenceSchema = z.object({
-    id: z.string().min(1, { message: "ID заняття обов'язковий" }),
-    title: z.string().min(1, { message: "Назва заняття обов'язкова" }),
-});
-
-export type TeacherClassReferenceInput = z.infer<typeof teacherClassReferenceSchema>;
-
+// --- Schemas for Teachers (Continued) ---
 
 // Main schema for the Teacher document
 export const teacherSchema = z.object({

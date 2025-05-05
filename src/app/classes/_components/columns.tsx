@@ -2,7 +2,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, UserPlus, Users, Clock, CalendarDays } from "lucide-react";
+import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, UserPlus, Users, Clock, CalendarDays, BookUser } from "lucide-react"; // Added BookUser
 import { useState } from 'react';
 
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { Class, ScheduleEntry, ClassChildReference } from "../types";
+import { Class, ScheduleEntry, ClassChildReference, ClassTeacherReference } from "../types";
 import { DeleteClassDialog } from "./delete-class-dialog"; // To be created
 import { EditClassDialog } from "./edit-class-dialog"; // To be created
 import { ManageClassChildrenDialog } from "./manage-class-children-dialog"; // To be created
 import { ManageScheduleDialog } from "./manage-schedule-dialog"; // To be created
+import { ManageClassTeachersDialog } from "./manage-class-teachers-dialog"; // To be created
 
 // Helper component for the Schedule cell
 const ScheduleCell = ({ row }: { row: { original: Class } }) => {
@@ -119,6 +120,52 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
   );
 };
 
+// Helper component for the Teachers cell in Classes table
+const ClassTeachersCell = ({ row }: { row: { original: Class } }) => {
+    const classItem = row.original;
+    const teacherRefs = classItem.teachers || [];
+    const [isManageTeachersOpen, setIsManageTeachersOpen] = useState(false);
+
+    return (
+        <TooltipProvider delayDuration={100}>
+        <div className="flex flex-col space-y-1 items-start max-w-xs">
+            {teacherRefs.length > 0 ? (
+            <div className="text-xs text-muted-foreground truncate">
+                {teacherRefs.map(t => `${t.firstName} ${t.lastName}`).join(', ')}
+            </div>
+            ) : (
+            <span className="text-xs text-muted-foreground italic">Немає викладачів</span>
+            )}
+
+            <Tooltip>
+            <TooltipTrigger asChild>
+                <Button
+                variant="outline"
+                size="sm"
+                className="mt-2 w-full justify-start h-7 text-xs"
+                onClick={() => setIsManageTeachersOpen(true)}
+                >
+                <BookUser className="mr-1.5 h-3 w-3" /> {/* Teacher Icon */}
+                Керувати викладачами
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+                <p>Призначити або видалити викладачів для {classItem.title}</p>
+            </TooltipContent>
+            </Tooltip>
+
+            {/* Render Dialog */}
+             <ManageClassTeachersDialog // To be created
+               classId={classItem.id}
+               currentTeacherRefs={teacherRefs}
+               isOpen={isManageTeachersOpen}
+               onOpenChange={setIsManageTeachersOpen}
+             />
+        </div>
+        </TooltipProvider>
+    );
+};
+
 
 export const columns: ColumnDef<Class>[] = [
   {
@@ -158,6 +205,12 @@ export const columns: ColumnDef<Class>[] = [
     accessorKey: "schedule",
     header: "Розклад",
     cell: ScheduleCell,
+    enableSorting: false,
+  },
+   {
+    accessorKey: "teachers", // Add teachers column
+    header: "Викладачі",
+    cell: ClassTeachersCell,
     enableSorting: false,
   },
   {
