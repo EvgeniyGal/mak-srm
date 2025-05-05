@@ -17,6 +17,7 @@ import { Home, Users, Club, BookOpen } from 'lucide-react'; // Import BookOpen i
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Toaster } from "@/components/ui/toaster"; // Import Toaster
+import { ClientSidebarMenu } from '@/components/client-sidebar-menu'; // Import the new client component
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -45,33 +46,7 @@ export default function RootLayout({
                <h2 className="text-xl font-semibold text-primary">МАК клуб</h2> {/* Renamed */}
             </SidebarHeader>
             <SidebarContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <Link href="/" passHref>
-                    <SidebarMenuButton tooltip="Інформаційна панель">
-                      <Home />
-                      <span>Інформаційна панель</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <Link href="/clients" passHref> {/* Changed href */}
-                    <SidebarMenuButton tooltip="Клієнти"> {/* Changed tooltip */}
-                      <Users />
-                      <span>Клієнти</span> {/* Changed text */}
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                 <SidebarMenuItem>
-                  <Link href="/classes" passHref>
-                    <SidebarMenuButton tooltip="Заняття">
-                      <BookOpen />
-                      <span>Заняття</span>
-                    </SidebarMenuButton>
-                  </Link>
-                </SidebarMenuItem>
-                {/* Removed Children link */}
-              </SidebarMenu>
+               <ClientSidebarMenu /> {/* Use the client component for the menu */}
             </SidebarContent>
             {/* Optional Sidebar Footer */}
           </Sidebar>
