@@ -1,3 +1,4 @@
+// src/app/parents/_components/edit-parent-dialog.tsx
 "use client";
 
 import { useEffect } from "react";
@@ -50,7 +51,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
       phone: parent.phone,
       email: parent.email ?? "",
       comment: parent.comment ?? "",
-      childrenIds: parent.childrenIds ?? [],
+      children: parent.children ?? [], // Initialize with existing children or empty array
     },
   });
 
@@ -63,7 +64,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
         phone: parent.phone,
         email: parent.email ?? "",
         comment: parent.comment ?? "",
-        childrenIds: parent.childrenIds ?? [],
+        children: parent.children ?? [], // Reset children array as well
       });
     }
   }, [parent, isOpen, form]);
@@ -72,7 +73,12 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
   const { isSubmitting } = form.formState;
 
   async function onSubmit(values: ParentInput) {
-     console.log("Submitting updated values:", values);
+     // Make sure children array is included, even if empty
+     const valuesToUpdate = {
+       ...values,
+       children: values.children ?? [], // Ensure children is always an array
+     };
+     console.log("Submitting updated values:", valuesToUpdate);
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
@@ -89,7 +95,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
      try {
         const parentRef = doc(db, "parents", parent.id);
         await updateDoc(parentRef, {
-            ...values,
+            ...valuesToUpdate, // Use valuesToUpdate which includes the children array
              updatedAt: Timestamp.now(), // Use Firestore Timestamp
         });
          console.log("Parent updated successfully");
@@ -193,7 +199,7 @@ export function EditParentDialog({ parent, isOpen, onOpenChange }: EditParentDia
                     </FormItem>
                 )}
                 />
-                {/* TODO: Add children selection later */}
+                {/* Children are now managed via the ChildrenCell component, no direct form field here */}
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
                     Скасувати

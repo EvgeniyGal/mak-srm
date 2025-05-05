@@ -3,6 +3,19 @@ import { z } from 'zod';
 // Relaxed phone validation to allow more formats including '+' and spaces/hyphens
 const phoneRegex = /^\+?[0-9\s\-()]{10,}$/;
 
+// Schema for individual child object within the parent's children array
+export const childSchema = z.object({
+  id: z.string().min(1), // Require a unique ID for each child
+  firstName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }),
+  // Keep DOB as string for simplicity, validation can be added if needed (e.g., regex)
+  // Or use z.date() if input is converted to Date object before validation
+  dob: z.string().optional(), // Date of Birth - Keeping as optional string for now
+  comment: z.string().optional(),
+});
+
+export type ChildInput = z.infer<typeof childSchema>;
+
+
 export const parentSchema = z.object({
   firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
   lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
@@ -11,20 +24,10 @@ export const parentSchema = z.object({
            .regex(phoneRegex, { message: "Неправильний формат номера телефону" }),
   email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional but validated if provided
   comment: z.string().optional(),
-  childrenIds: z.array(z.string()).optional(), // Assuming children are referenced by ID
+  // Validate children as an array of childSchema objects
+  children: z.array(childSchema).optional().default([]), // Default to empty array
 });
 
 export type ParentInput = z.infer<typeof parentSchema>;
 
-export const childSchema = z.object({
-  firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
-  // Ensure dob is a Date object for validation, conversion happens before Firestore save
-  dob: z.date({
-    required_error: "Дата народження обов'язкова",
-    invalid_type_error: "Неправильний формат дати",
-   }),
-  comment: z.string().optional(),
-  parentIds: z.array(z.string()).optional(), // Assuming parents are referenced by ID
-});
-
-export type ChildInput = z.infer<typeof childSchema>;
+// Note: The original childSchema (for a separate collection) is removed as children are now embedded.

@@ -1,3 +1,4 @@
+// src/app/parents/page.tsx
 import {
   collection,
   getDocs,
@@ -12,7 +13,7 @@ import { db } from '@/lib/firebase/config';
 import { ParentsDataTable } from './_components/parents-data-table';
 import { columns } from './_components/columns';
 import { AddParentDialog } from './_components/add-parent-dialog';
-import type { Parent } from './types'; // Correctly import Parent
+import type { Parent, Child } from './types'; // Correctly import Parent and Child
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
@@ -34,6 +35,20 @@ const formatTimestamp = (value: Timestamp | Date | undefined): string | undefine
   }
 };
 
+// Helper to process children array, ensuring DOB is serialized if needed
+const processChildren = (childrenData: any[] | undefined): Child[] => {
+  if (!childrenData || !Array.isArray(childrenData)) {
+    return [];
+  }
+  return childrenData.map((child: any) => ({
+    id: child.id || '', // Ensure id exists
+    firstName: child.firstName || 'N/A',
+    // If DOB is a Timestamp, convert it. Otherwise, keep it as is (assuming string)
+    dob: formatTimestamp(child.dob instanceof Timestamp ? child.dob : undefined) ?? child.dob ?? undefined,
+    comment: child.comment || '',
+  }));
+};
+
 
 async function getParents(): Promise<{ data: Parent[], error: string | null }> {
     if (!db) {
@@ -53,6 +68,9 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
             const createdAtString = formatTimestamp(data.createdAt);
             const updatedAtString = formatTimestamp(data.updatedAt);
 
+            // Process the embedded children array
+            const childrenArray = processChildren(data.children);
+
 
             return {
                 id: doc.id,
@@ -61,8 +79,8 @@ async function getParents(): Promise<{ data: Parent[], error: string | null }> {
                 phone: data.phone || 'N/A',
                 email: data.email || '', // Ensure email is string or empty string
                 comment: data.comment || '',
-                childrenIds: data.childrenIds || [],
-                childrenCount: data.childrenIds?.length || 0, // Calculate children count
+                // Removed childrenIds and childrenCount
+                children: childrenArray, // Include the processed children array
                 createdAt: createdAtString, // Pass string version
                 updatedAt: updatedAtString, // Pass string version
             } satisfies Parent; // Use satisfies for better type checking during assignment
@@ -110,7 +128,7 @@ export default async function ParentsPage() {
                  </Alert>
              );
          }
-         if (isDataEmpty) {
+         if (isDataEmpty && !error) { // Ensure no error before showing "no data"
              return (
                  <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
                     <AlertTriangle className="h-4 w-4" />
@@ -120,11 +138,17 @@ export default async function ParentsPage() {
              );
         }
         if (parents.length > 0) {
-            // Pass parents data (with converted timestamps) to the table
+            // Pass parents data (with converted timestamps and children) to the table
             return <ParentsDataTable columns={columns} data={parents} />;
         }
         // Fallback for unexpected states, potentially show loading or different error
-        return <Loading />; // Or some placeholder
+         // If not loading, not error, not empty, but still no parents, show loading as fallback
+         if (!error && !isDataEmpty && parents.length === 0) {
+            return <Loading />;
+         }
+
+         // Default fallback (should ideally not be reached if logic above is correct)
+         return <Loading />;
     }
 
    return (

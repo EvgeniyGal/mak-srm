@@ -1,3 +1,4 @@
+// src/app/parents/_components/add-parent-dialog.tsx
 "use client";
 
 import { useState } from "react";
@@ -45,7 +46,7 @@ export function AddParentDialog() {
       phone: "",
       email: "",
       comment: "",
-      childrenIds: [],
+      children: [], // Initialize children as empty array
     },
   });
 
@@ -178,7 +179,7 @@ export function AddParentDialog() {
                     </FormItem>
                 )}
                 />
-                {/* TODO: Add children selection later */}
+                {/* Children are now managed via the ChildrenCell component */}
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
                     Скасувати
