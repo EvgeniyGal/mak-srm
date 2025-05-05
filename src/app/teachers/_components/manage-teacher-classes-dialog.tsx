@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, BookCheck, BookX, Search } from "lucide-react";
-import { doc, updateDoc, Timestamp, collection, getDocs, query } from "firebase/firestore";
+import { doc, updateDoc, Timestamp, collection, getDocs, query, writeBatch, getDoc } from "firebase/firestore"; // Import writeBatch, getDoc
 import { db } from "@/lib/firebase/config";
 
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import type { TeacherClassReference } from "../types";
-import type { Class } from "@/app/classes/types"; // Import class type
+import type { TeacherClassReference, Teacher } from "../types"; // Import Teacher type as well
+import type { Class, ClassTeacherReference } from "@/app/classes/types"; // Import class type and ClassTeacherReference
 import { Loading } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +36,7 @@ interface PotentialClass extends Class {
 
 export function ManageTeacherClassesDialog({
   teacherId,
-  currentAssignedClasses,
+  currentAssignedClasses: initialAssignedClasses, // Rename prop for clarity
   isOpen,
   onOpenChange,
 }: ManageTeacherClassesDialogProps) {
@@ -46,9 +46,16 @@ export function ManageTeacherClassesDialog({
   const [searchTerm, setSearchTerm] = useState("");
   const [potentialClasses, setPotentialClasses] = useState<PotentialClass[]>([]);
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
+  const [currentAssignedClasses, setCurrentAssignedClasses] = useState(initialAssignedClasses); // Internal state
   const [selectedClassIds, setSelectedClassIds] = useState<Set<string>>(
-    new Set(currentAssignedClasses.map(ref => ref.id))
+    new Set(initialAssignedClasses.map(ref => ref.id))
   );
+
+  // Update internal state if initial props change
+  useEffect(() => {
+    setCurrentAssignedClasses(initialAssignedClasses);
+    setSelectedClassIds(new Set(initialAssignedClasses.map(ref => ref.id)));
+  }, [initialAssignedClasses]);
 
   // Fetch all classes when the dialog opens
   useEffect(() => {
@@ -56,6 +63,7 @@ export function ManageTeacherClassesDialog({
       if (!isOpen || !db) return;
       setIsLoadingClasses(true);
       setPotentialClasses([]);
+      // Reset selection based on internal state
       setSelectedClassIds(new Set(currentAssignedClasses.map(ref => ref.id)));
 
       try {
@@ -75,7 +83,7 @@ export function ManageTeacherClassesDialog({
     }
 
     fetchAllClasses();
-  }, [isOpen, db, toast]);
+  }, [isOpen, db, toast, currentAssignedClasses]); // Depend on internal state
 
   const filteredClasses = potentialClasses.filter(classItem =>
     classItem.title.toLowerCase().includes(searchTerm.toLowerCase())
@@ -102,27 +110,113 @@ export function ManageTeacherClassesDialog({
         return;
      }
 
-     const newAssignedClassesRefs: TeacherClassReference[] = potentialClasses
+      // 1. Fetch current teacher details (needed for ClassTeacherReference)
+      let teacherFirstName = "Невідомо";
+      let teacherLastName = "Викладач";
+      const teacherRef = doc(db, "teachers", teacherId);
+       try {
+        const teacherSnap = await getDoc(teacherRef);
+        if (teacherSnap.exists()) {
+            const teacherData = teacherSnap.data() as Teacher;
+            teacherFirstName = teacherData.firstName;
+            teacherLastName = teacherData.lastName;
+        } else {
+            throw new Error("Teacher document not found");
+        }
+       } catch (error) {
+         console.error("Failed to fetch teacher details:", error);
+         toast({ title: "Помилка", description: "Не вдалося отримати деталі викладача.", variant: "destructive" });
+         setIsUpdating(false);
+         return;
+       }
+
+
+     // 2. Determine changes
+     const originalClassIds = new Set(currentAssignedClasses.map(ref => ref.id));
+     const addedClassIds = [...selectedClassIds].filter(id => !originalClassIds.has(id));
+     const removedClassIds = [...originalClassIds].filter(id => !selectedClassIds.has(id));
+
+     // 3. Prepare data for updates
+     const newAssignedClassesRefsForTeacher: TeacherClassReference[] = potentialClasses
          .filter(classItem => selectedClassIds.has(classItem.id))
          .map(classItem => ({
              id: classItem.id,
              title: classItem.title,
          }));
 
+     const teacherRefForClass: ClassTeacherReference = {
+         id: teacherId,
+         firstName: teacherFirstName,
+         lastName: teacherLastName,
+     };
+
+     // 4. Create a batch
+     const batch = writeBatch(db);
+
+     // 4.1 Update the teacher document itself
+     batch.update(teacherRef, {
+         assignedClasses: newAssignedClassesRefsForTeacher,
+         updatedAt: Timestamp.now(),
+     });
+
+     // 4.2 Update added classes (add teacher reference)
+     // Fetch current class data before updating to avoid overwriting other teachers
+     for (const classId of addedClassIds) {
+         const classDocRef = doc(db, "classes", classId);
+         try {
+             const classSnap = await getDoc(classDocRef);
+             if (classSnap.exists()) {
+                 const classData = classSnap.data() as Class;
+                 const currentTeachers = classData.teachers || [];
+                 // Avoid adding duplicates if logic somehow failed earlier
+                 if (!currentTeachers.some(t => t.id === teacherId)) {
+                      batch.update(classDocRef, {
+                         teachers: [...currentTeachers, teacherRefForClass],
+                         updatedAt: Timestamp.now()
+                      });
+                 }
+             }
+         } catch (error) {
+             console.error(`Failed to fetch class ${classId} for update:`, error);
+             // Decide how to handle this error - maybe skip this update or fail the batch
+         }
+     }
+
+
+     // 4.3 Update removed classes (remove teacher reference)
+     // Fetch current class data before updating
+     for (const classId of removedClassIds) {
+          const classDocRef = doc(db, "classes", classId);
+          try {
+            const classSnap = await getDoc(classDocRef);
+            if (classSnap.exists()) {
+                const classData = classSnap.data() as Class;
+                const updatedTeachers = (classData.teachers || []).filter(t => t.id !== teacherId);
+                 batch.update(classDocRef, {
+                    teachers: updatedTeachers,
+                    updatedAt: Timestamp.now()
+                 });
+            }
+          } catch (error) {
+             console.error(`Failed to fetch class ${classId} for update:`, error);
+             // Decide how to handle this error
+          }
+     }
+
+     // 5. Commit the batch
      try {
-        const teacherRef = doc(db, "teachers", teacherId);
-        await updateDoc(teacherRef, {
-            assignedClasses: newAssignedClassesRefs,
-            updatedAt: Timestamp.now(),
-        });
-         console.log("Assigned classes updated successfully for teacher:", teacherId);
+        await batch.commit();
+        console.log("Batch update successful for teacher and classes.");
+
+        // Update internal state after successful save
+        setCurrentAssignedClasses(newAssignedClassesRefsForTeacher);
 
         onOpenChange(false);
-        toast({ title: "Список занять оновлено", variant: "default" });
-         window.location.reload(); // Simple refresh
+        toast({ title: "Список занять оновлено", description: `Оновлено для ${teacherFirstName} ${teacherLastName} та відповідних занять.`, variant: "default" });
+         window.location.reload(); // Consider targeted state updates instead
      } catch (error) {
-        console.error("Не вдалося оновити список занять:", error);
-        toast({ title: "Помилка", description: "Не вдалося зберегти зміни.", variant: "destructive" });
+        console.error("Не вдалося виконати пакетне оновлення:", error);
+        toast({ title: "Помилка", description: "Не вдалося зберегти зміни одночасно для викладача та занять.", variant: "destructive" });
      } finally {
          setIsUpdating(false);
      }

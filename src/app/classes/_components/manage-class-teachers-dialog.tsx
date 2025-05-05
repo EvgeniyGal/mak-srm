@@ -2,8 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, UserCheck, UserX, Search } from "lucide-react"; // Use User icons
-import { doc, updateDoc, Timestamp, collection, getDocs, query } from "firebase/firestore";
+import { Loader2, UserCheck, UserX, Search } from "lucide-react";
+import { doc, updateDoc, Timestamp, collection, getDocs, query, writeBatch, getDoc } from "firebase/firestore"; // Import writeBatch and getDoc
 import { db } from "@/lib/firebase/config";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import type { ClassTeacherReference } from "../types";
-import type { Teacher } from "@/app/teachers/types"; // Import teacher type
+import type { Teacher, TeacherClassReference } from "@/app/teachers/types"; // Import teacher type and TeacherClassReference
+import type { Class } from "@/app/classes/types"; // Import Class type
 import { Loading } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ interface PotentialTeacher extends Teacher {
 
 export function ManageClassTeachersDialog({
   classId,
-  currentTeacherRefs,
+  currentTeacherRefs: initialTeacherRefs, // Rename prop for clarity
   isOpen,
   onOpenChange,
 }: ManageClassTeachersDialogProps) {
@@ -46,9 +47,17 @@ export function ManageClassTeachersDialog({
   const [searchTerm, setSearchTerm] = useState("");
   const [potentialTeachers, setPotentialTeachers] = useState<PotentialTeacher[]>([]);
   const [isLoadingTeachers, setIsLoadingTeachers] = useState(false);
+  const [currentTeacherRefs, setCurrentTeacherRefs] = useState(initialTeacherRefs); // Internal state
   const [selectedTeacherIds, setSelectedTeacherIds] = useState<Set<string>>(
-    new Set(currentTeacherRefs.map(ref => ref.id))
+    new Set(initialTeacherRefs.map(ref => ref.id))
   );
+
+  // Update internal state if initial props change (e.g., after a refresh)
+  useEffect(() => {
+    setCurrentTeacherRefs(initialTeacherRefs);
+    setSelectedTeacherIds(new Set(initialTeacherRefs.map(ref => ref.id)));
+  }, [initialTeacherRefs]);
+
 
   // Fetch all teachers when the dialog opens
   useEffect(() => {
@@ -56,6 +65,7 @@ export function ManageClassTeachersDialog({
       if (!isOpen || !db) return;
       setIsLoadingTeachers(true);
       setPotentialTeachers([]);
+      // Reset selection based on the potentially updated currentTeacherRefs state
       setSelectedTeacherIds(new Set(currentTeacherRefs.map(ref => ref.id)));
 
       try {
@@ -75,7 +85,7 @@ export function ManageClassTeachersDialog({
     }
 
     fetchAllTeachers();
-  }, [isOpen, db, toast]);
+  }, [isOpen, db, toast, currentTeacherRefs]); // Depend on internal state
 
   const filteredTeachers = potentialTeachers.filter(teacher =>
     teacher.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -103,7 +113,30 @@ export function ManageClassTeachersDialog({
         return;
      }
 
-     const newTeacherRefs: ClassTeacherReference[] = potentialTeachers
+      // 1. Fetch current class details (needed for TeacherClassReference)
+      let classTitle = "Невідоме заняття";
+      const classRef = doc(db, "classes", classId);
+      try {
+        const classSnap = await getDoc(classRef);
+        if (classSnap.exists()) {
+            classTitle = (classSnap.data() as Class).title;
+        } else {
+            throw new Error("Class document not found");
+        }
+      } catch (error) {
+         console.error("Failed to fetch class details:", error);
+         toast({ title: "Помилка", description: "Не вдалося отримати деталі заняття.", variant: "destructive" });
+         setIsUpdating(false);
+         return;
+      }
+
+     // 2. Determine changes
+     const originalTeacherIds = new Set(currentTeacherRefs.map(ref => ref.id));
+     const addedTeacherIds = [...selectedTeacherIds].filter(id => !originalTeacherIds.has(id));
+     const removedTeacherIds = [...originalTeacherIds].filter(id => !selectedTeacherIds.has(id));
+
+     // 3. Prepare data for updates
+     const newTeacherRefsForClass: ClassTeacherReference[] = potentialTeachers
          .filter(teacher => selectedTeacherIds.has(teacher.id))
          .map(teacher => ({
              id: teacher.id,
@@ -111,20 +144,58 @@ export function ManageClassTeachersDialog({
              lastName: teacher.lastName,
          }));
 
+      const classRefForTeacher: TeacherClassReference = {
+          id: classId,
+          title: classTitle,
+      };
+
+     // 4. Create a batch
+     const batch = writeBatch(db);
+
+     // 4.1 Update the class document itself
+     batch.update(classRef, {
+         teachers: newTeacherRefsForClass,
+         updatedAt: Timestamp.now(),
+     });
+
+     // 4.2 Update added teachers
+     addedTeacherIds.forEach(teacherId => {
+         const teacherDocRef = doc(db, "teachers", teacherId);
+         batch.update(teacherDocRef, {
+             assignedClasses: [...(potentialTeachers.find(t => t.id === teacherId)?.assignedClasses ?? []), classRefForTeacher], // Simplistic add, might need arrayUnion logic if complex
+             updatedAt: Timestamp.now()
+         });
+     });
+
+     // 4.3 Update removed teachers
+     removedTeacherIds.forEach(teacherId => {
+          const teacherDocRef = doc(db, "teachers", teacherId);
+          // Fetch current teacher data to filter assignedClasses correctly
+          const currentTeacher = potentialTeachers.find(t => t.id === teacherId);
+          const updatedAssignedClasses = (currentTeacher?.assignedClasses ?? []).filter(c => c.id !== classId);
+
+          batch.update(teacherDocRef, {
+             assignedClasses: updatedAssignedClasses,
+             updatedAt: Timestamp.now()
+          });
+     });
+
+
+     // 5. Commit the batch
      try {
-        const classRef = doc(db, "classes", classId);
-        await updateDoc(classRef, {
-            teachers: newTeacherRefs,
-            updatedAt: Timestamp.now(),
-        });
-         console.log("Assigned teachers updated successfully for class:", classId);
+        await batch.commit();
+        console.log("Batch update successful for class and teachers.");
+
+        // Update internal state after successful save
+        setCurrentTeacherRefs(newTeacherRefsForClass);
 
         onOpenChange(false);
-        toast({ title: "Список викладачів оновлено", variant: "default" });
-         window.location.reload(); // Simple refresh
+        toast({ title: "Список викладачів оновлено", description: `Оновлено для заняття "${classTitle}" та відповідних викладачів.`, variant: "default" });
+        window.location.reload(); // Consider targeted state updates instead
+
      } catch (error) {
-        console.error("Не вдалося оновити список викладачів:", error);
-        toast({ title: "Помилка", description: "Не вдалося зберегти зміни.", variant: "destructive" });
+        console.error("Не вдалося виконати пакетне оновлення:", error);
+        toast({ title: "Помилка", description: "Не вдалося зберегти зміни одночасно для заняття та викладачів.", variant: "destructive" });
      } finally {
          setIsUpdating(false);
      }
