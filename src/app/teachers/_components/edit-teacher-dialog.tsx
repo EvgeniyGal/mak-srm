@@ -149,7 +149,7 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                     <FormLabel>Телефон (необов'язково)</FormLabel>
                     <FormControl>
                        {/* Updated placeholder */}
-                        <Input type="tel" placeholder="XX XXX XX XX" {...field} />
+                        <Input type="tel" placeholder="+380XXXXXXXXX" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -194,3 +194,4 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
     </Dialog>
   );
 }
+

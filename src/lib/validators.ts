@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// Relaxed phone validation for 9-10 digits, allowing optional spaces/hyphens
-const phoneRegex = /^[\d\s-]{9,12}$/; // Allows 9-10 digits plus potential separators
+// Relaxed phone validation for +380 and 9 digits
+const phoneRegex = /^\+380\d{9}$/; // Requires +380 followed by 9 digits
 
 // Schema for individual child object within the client document
 // Children are embedded directly in the client document, so they retain their full structure.
@@ -19,8 +19,8 @@ export const clientSchema = z.object({ // Renamed from parentSchema
   firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
   lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
   phone: z.string()
-           .min(9, { message: "Номер телефону повинен містити щонайменше 9 цифр" }) // Updated min length
-           .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується 9-10 цифр)" }), // Updated message
+           .min(13, { message: "Номер телефону повинен містити 13 символів (+380XXXXXXXXX)" }) // Updated min length
+           .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується +380XXXXXXXXX)" }), // Updated message
   email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional but validated if provided
   comment: z.string().optional(),
   children: z.array(childSchema).optional().default([]), // Array of full child objects
@@ -85,8 +85,8 @@ export const teacherSchema = z.object({
     firstName: z.string().min(1, { message: "Ім'я обов'язкове" }),
     lastName: z.string().min(1, { message: "Прізвище обов'язкове" }),
     phone: z.string()
-             .min(9, { message: "Номер телефону повинен містити щонайменше 9 цифр" }) // Updated min length
-             .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується 9-10 цифр)" }) // Updated message
+             .min(13, { message: "Номер телефону повинен містити 13 символів (+380XXXXXXXXX)" }) // Updated min length
+             .regex(phoneRegex, { message: "Неправильний формат номера телефону (очікується +380XXXXXXXXX)" }) // Updated message
              .optional().or(z.literal('')), // Optional phone
     email: z.string().email({ message: "Неправильна адреса електронної пошти" }).optional().or(z.literal('')), // Optional email
     assignedClasses: z.array(teacherClassReferenceSchema).optional().default([]), // Use reference schema
@@ -145,3 +145,4 @@ export const addPaymentFormSchema = z.object({
   amount: z.coerce.number().positive({ message: "Сума повинна бути позитивним числом" }),
 });
 export type AddPaymentFormInput = z.infer<typeof addPaymentFormSchema>;
+
