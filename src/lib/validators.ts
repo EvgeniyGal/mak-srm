@@ -44,9 +44,10 @@ export type ClassChildReferenceInput = z.infer<typeof classChildReferenceSchema>
 
 // Schema for a schedule entry
 export const scheduleEntrySchema = z.object({
-  id: z.string().min(1), // Unique ID for the entry
+  // ID is required for Firestore updates and React keys, can be temporary initially
+  id: z.string().min(1),
   day: z.string().min(1, { message: "День тижня обов'язковий" }), // e.g., "Пн", "Вівторок" etc.
-  // Basic time format validation (HH:MM)
+  // Basic time format validation (HH:MM) using native time input's validation
   time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: "Неправильний формат часу (HH:MM)" }),
 });
 
@@ -56,9 +57,10 @@ export type ScheduleEntryInput = z.infer<typeof scheduleEntrySchema>;
 export const classSchema = z.object({
   title: z.string().min(1, { message: "Назва заняття обов'язкова" }),
   capacity: z.coerce.number().int().positive({ message: "Місткість повинна бути позитивним числом" }),
-  latency: z.string().min(1, { message: "Тривалість обов'язкова" }), // e.g., "45 хвилин"
+  latency: z.string().min(1, { message: "Тривалість обов'язкова (наприклад, '45 хвилин')" }), // Added example
   children: z.array(classChildReferenceSchema).optional().default([]), // Array of child references
-  schedule: z.array(scheduleEntrySchema).min(1, { message: "Потрібен хоча б один запис у розкладі" }), // Must have at least one schedule entry
+  // Ensure schedule is an array of valid schedule entries, with at least one entry
+  schedule: z.array(scheduleEntrySchema).min(1, { message: "Потрібен хоча б один запис у розкладі" }),
 });
 
 export type ClassInput = z.infer<typeof classSchema>;

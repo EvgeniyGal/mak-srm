@@ -177,7 +177,7 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
                                 <FormLabel className="text-xs">Час (HH:MM)</FormLabel>
                                 <FormControl>
                                     <Input
-                                      type="time"
+                                      type="time" // Use native HTML5 time input
                                       placeholder="10:00"
                                       min="08:00" // Restrict earliest time
                                       max="19:00" // Restrict latest time
@@ -211,7 +211,8 @@ export function ManageScheduleDialog({ classId, currentSchedule, isOpen, onOpenC
                         <CalendarPlus className="mr-2 h-4 w-4" />
                         Додати час до розкладу
                         </Button>
-                        <FormMessage>{form.formState.errors.schedule?.root?.message}</FormMessage> {/* Display root error for min length */}
+                        {/* Display root error for min length or other array-level errors */}
+                        <FormMessage>{form.formState.errors.schedule?.root?.message || form.formState.errors.schedule?.message}</FormMessage>
                     </div>
 
                     {/* Footer should be outside the scrollable div, but inside the form */}
