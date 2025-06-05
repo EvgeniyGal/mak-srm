@@ -15,12 +15,12 @@ export function ClientSidebarMenu() {
   const pathname = usePathname();
 
   const menuItems = [
-    { href: '/', label: 'Інформаційна панель', icon: Home, tooltip: 'Інформаційна панель' },
-    { href: '/clients', label: 'Клієнти', icon: Users, tooltip: 'Клієнти' },
+    { href: '/', label: 'Dashboard', icon: Home, tooltip: 'Dashboard' },
+    { href: '/clients', label: 'Clients', icon: Users, tooltip: 'Clients' },
     { href: '/classes', label: 'Classes', icon: BookOpen, tooltip: 'Classes' },
-    { href: '/teachers', label: 'Викладачі', icon: BookUser, tooltip: 'Викладачі' },
-    { href: '/attendance', label: 'Відвідуваність', icon: UserCheck, tooltip: 'Відвідуваність' },
-    { href: '/payments', label: 'Платежі', icon: CreditCard, tooltip: 'Платежі' }, // Added Payments link
+    { href: '/teachers', label: 'Teachers', icon: BookUser, tooltip: 'Teachers' },
+    { href: '/attendance', label: 'Attendance', icon: UserCheck, tooltip: 'Attendance' },
+    { href: '/payments', label: 'Payments', icon: CreditCard, tooltip: 'Payments' },
   ];
 
   return (
