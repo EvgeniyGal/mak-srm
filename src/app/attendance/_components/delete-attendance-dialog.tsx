@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 
 interface DeleteAttendanceDialogProps {
   recordId: string;
@@ -42,14 +42,12 @@ export function DeleteAttendanceDialog({
   const { toast } = useToast();
   const isDbAvailable = !!db;
 
-  // Format date for display
   let displayDate = recordDate;
   try {
-     const parsedDate = parseISO(recordDate + 'T00:00:00Z'); // Ensure parsing as date part
-     displayDate = format(parsedDate, "PPP", { locale: uk });
+     const parsedDate = parseISO(recordDate + 'T00:00:00Z');
+     displayDate = format(parsedDate, "PPP", { locale: enUS }); // Changed to enUS
   } catch (e) {
      console.error("Failed to format date for display:", recordDate, e);
-     // Keep original string if formatting fails
   }
 
 
@@ -58,7 +56,7 @@ export function DeleteAttendanceDialog({
     console.log("Attempting to delete attendance record:", recordId);
 
     if (!db) {
-      toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+      toast({ title: "Error", description: "Database is unavailable.", variant: "destructive" });
       setIsDeleting(false);
       return;
     }
@@ -70,14 +68,14 @@ export function DeleteAttendanceDialog({
 
       onOpenChange(false);
       toast({
-        title: "Запис видалено",
-        description: `Запис відвідуваності для ${childName} (${className}) на ${displayDate} видалено.`,
+        title: "Record Deleted",
+        description: `Attendance record for ${childName} (${className}) on ${displayDate} has been deleted.`,
          variant: "default",
       });
-       window.location.reload(); // Simple refresh for now
+       window.location.reload();
     } catch (error) {
-      console.error("Не вдалося видалити запис відвідуваності:", error);
-      toast({ title: "Помилка", description: "Не вдалося видалити запис.", variant: "destructive" });
+      console.error("Failed to delete attendance record:", error);
+      toast({ title: "Error", description: "Failed to delete record.", variant: "destructive" });
     } finally {
       setIsDeleting(false);
     }
@@ -87,20 +85,20 @@ export function DeleteAttendanceDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить запис відвідуваності для{" "}
-                 <strong>{childName}</strong> у занятті <strong>{className}</strong> за дату <strong>{displayDate}</strong>.
+                 This action cannot be undone. This will permanently delete the attendance record for{" "}
+                 <strong>{childName}</strong> in class <strong>{className}</strong> for <strong>{displayDate}</strong>.
                </>
              ) : (
-               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+               <span className="text-destructive">Database is unavailable. Deletion is not possible.</span>
              )}
            </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting || !isDbAvailable}
@@ -108,11 +106,11 @@ export function DeleteAttendanceDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити запис
+                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete record
               </>
             )}
           </AlertDialogAction>

@@ -14,7 +14,7 @@ import {
   getSortedRowModel,
   useReactTable,
   FilterFn,
-  Row, // Import Row type
+  Row,
 } from "@tanstack/react-table";
 import { Filter, CalendarDays, BookOpen, User } from "lucide-react";
 
@@ -31,50 +31,42 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AttendanceRecordWithDetails } from "../types"; // Use the detailed type
+import { AttendanceRecordWithDetails } from "../types";
 import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 import { cn } from "@/lib/utils";
-import type { Class } from "@/app/classes/types"; // Import Class type
+import type { Class } from "@/app/classes/types";
 
 interface AttendanceDataTableProps {
-  columns: ColumnDef<AttendanceRecordWithDetails>[]; // Use detailed type
-  data: AttendanceRecordWithDetails[]; // Use detailed type
-  availableClasses: Pick<Class, 'id' | 'title'>[]; // Pass available classes for filtering
+  columns: ColumnDef<AttendanceRecordWithDetails>[];
+  data: AttendanceRecordWithDetails[];
+  availableClasses: Pick<Class, 'id' | 'title'>[];
 }
 
-// Define a custom global filter function
-const globalFilterFn: FilterFn<AttendanceRecordWithDetails> = (row, columnId, filterValue) => { // Use detailed type
+const globalFilterFn: FilterFn<AttendanceRecordWithDetails> = (row, columnId, filterValue) => {
   const value = filterValue.toLowerCase();
   const childName = row.original.childName?.toLowerCase() || '';
   const className = row.original.className?.toLowerCase() || '';
   const clientFirstName = row.original.clientFirstName?.toLowerCase() || '';
   const clientLastName = row.original.clientLastName?.toLowerCase() || '';
   const clientFullName = `${clientFirstName} ${clientLastName}`;
-  // Date filtering is handled separately by column filter
-
   return childName.includes(value) || className.includes(value) || clientFullName.includes(value);
 };
 
-// Function to get the correct Ukrainian plural form for "запис" (record)
+// Function to get the correct English plural form for "record"
 function getRecordPlural(count: number): string {
-  const num = Math.abs(count) % 100;
-  const num1 = num % 10;
-  if (num > 10 && num < 20) return "записів";
-  if (num1 > 1 && num1 < 5) return "записи";
-  if (num1 === 1) return "запис";
-  return "записів";
+  return count === 1 ? "record" : "records";
 }
 
 
 export function AttendanceDataTable({ columns, data, availableClasses }: AttendanceDataTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([
-     { id: 'date', desc: true } // Default sort by date descending
+     { id: 'date', desc: true }
   ]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
   const [dateFilter, setDateFilter] = React.useState<Date | undefined>(undefined);
-  const [classFilter, setClassFilter] = React.useState<string>("all"); // "all" means no class filter
+  const [classFilter, setClassFilter] = React.useState<string>("all");
 
   const table = useReactTable({
     data,
@@ -93,10 +85,8 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
       globalFilter,
     },
     enableRowSelection: false,
-    // Grouping handled manually during render
   });
 
-   // Effect to update columnFilters when dateFilter changes
    React.useEffect(() => {
     const dateString = dateFilter ? format(dateFilter, 'yyyy-MM-dd') : undefined;
     setColumnFilters(prev => {
@@ -105,7 +95,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
     });
    }, [dateFilter]);
 
-   // Effect to update columnFilters when classFilter changes
    React.useEffect(() => {
     const classValue = classFilter === 'all' ? undefined : classFilter;
     setColumnFilters(prev => {
@@ -118,7 +107,6 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
   const totalRecords = table.getFilteredRowModel().rows.length;
   const pagination = table.getState().pagination;
 
-  // Group rows by class name after filtering and sorting
   const groupedRows: { [className: string]: Row<AttendanceRecordWithDetails>[] } = {};
   table.getRowModel().rows.forEach(row => {
     const className = row.original.className;
@@ -128,14 +116,12 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
     groupedRows[className].push(row);
   });
 
-  // Sort class names alphabetically for consistent group order
   const sortedClassNames = Object.keys(groupedRows).sort((a, b) => a.localeCompare(b));
 
   return (
     <div className="w-full">
       {/* Filter Row */}
       <div className="flex items-center py-4 gap-2 flex-wrap">
-          {/* Date Filter */}
           <Popover>
               <PopoverTrigger asChild>
                   <Button
@@ -146,7 +132,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                       )}
                   >
                       <CalendarDays className="mr-2 h-4 w-4" />
-                      {dateFilter ? format(dateFilter, "PPP", { locale: uk }) : <span>Обрати дату</span>}
+                      {dateFilter ? format(dateFilter, "PPP", { locale: enUS }) : <span>Select date</span>}
                   </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
@@ -155,33 +141,31 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                       selected={dateFilter}
                       onSelect={setDateFilter}
                       initialFocus
-                      locale={uk}
+                      locale={enUS} // Changed to enUS
                   />
                   <div className="p-2 border-t flex justify-end">
-                     <Button variant="ghost" size="sm" onClick={() => setDateFilter(undefined)}>Очистити</Button>
+                     <Button variant="ghost" size="sm" onClick={() => setDateFilter(undefined)}>Clear</Button>
                   </div>
               </PopoverContent>
           </Popover>
 
-         {/* Class Filter */}
           <Select onValueChange={setClassFilter} value={classFilter}>
               <SelectTrigger className="w-[250px]">
                    <BookOpen className="mr-2 h-4 w-4 text-muted-foreground"/>
-                  <SelectValue placeholder="Всі заняття" />
+                  <SelectValue placeholder="All classes" />
               </SelectTrigger>
               <SelectContent>
-                  <SelectItem value="all">Всі заняття</SelectItem>
+                  <SelectItem value="all">All classes</SelectItem>
                   {availableClasses.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
                   ))}
               </SelectContent>
           </Select>
 
-          {/* Global Text Filter */}
          <div className="relative flex-1 min-w-[200px]">
              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтр за ім'ям/заняттям/батьком..." // Updated placeholder
+              placeholder="Filter by name/class/parent..."
               value={globalFilter}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10"
@@ -214,13 +198,11 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             {totalRecords > 0 ? (
               sortedClassNames.map(className => (
                  <React.Fragment key={className}>
-                   {/* Group Header Row */}
                    <TableRow className="bg-muted/50 hover:bg-muted/60">
                      <TableCell colSpan={columns.length} className="font-semibold p-2">
                        {className}
                      </TableCell>
                    </TableRow>
-                   {/* Rows within the group */}
                    {groupedRows[className].map((row) => (
                       <TableRow key={row.id} data-state={row.getIsSelected() && "selected"}>
                          {row.getVisibleCells().map((cell) => (
@@ -238,7 +220,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  {data.length === 0 ? "Немає записів відвідуваності." : "Немає результатів за фільтрами."}
+                  {data.length === 0 ? "No attendance records found." : "No results matching filters."}
                 </TableCell>
               </TableRow>
             )}
@@ -249,7 +231,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
       {/* Pagination */}
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Сторінка {pagination.pageIndex + 1} з {table.getPageCount()}. Загалом {totalRecords} {getRecordPlural(totalRecords)}.
+            Page {pagination.pageIndex + 1} of {table.getPageCount()}. Total {totalRecords} {getRecordPlural(totalRecords)}.
         </div>
         <div className="space-x-2">
           <Button
@@ -258,7 +240,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Попередня
+            Previous
           </Button>
           <Button
             variant="outline"
@@ -266,7 +248,7 @@ export function AttendanceDataTable({ columns, data, availableClasses }: Attenda
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Наступна
+            Next
           </Button>
         </div>
       </div>

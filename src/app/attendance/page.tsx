@@ -24,9 +24,10 @@ import { AlertTriangle, UserCheck } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
 import { format } from 'date-fns'; // Import format
+import { enUS } from 'date-fns/locale'; // Import English locale
 
 export const metadata: Metadata = {
-  title: "Відвідуваність - МАК клуб",
+  title: "Attendance - MAK Club",
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
@@ -86,7 +87,7 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
 async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetails[], error: string | null }> {
     if (!db) {
         console.error("Firestore database instance is not available in getAttendanceRecords.");
-        return { data: [], error: "Не вдалося підключитися до бази даних." };
+        return { data: [], error: "Could not connect to the database." };
     }
     try {
         const attendanceCol = collection(db, 'attendance');
@@ -135,12 +136,12 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
                 id: record.id,
                 date: dateString,
                 classId: record.classId,
-                className: classInfo?.title || 'Невідоме заняття',
+                className: classInfo?.title || 'Unknown Class',
                 childId: record.childId,
-                childName: child?.firstName || 'Невідома дитина', // Get name from client's children array
+                childName: child?.firstName || 'Unknown Child', // Get name from client's children array
                 clientId: record.clientId,
-                clientFirstName: client?.firstName || 'Невідомий',
-                clientLastName: client?.lastName || 'Клієнт',
+                clientFirstName: client?.firstName || 'Unknown',
+                clientLastName: client?.lastName || 'Client',
                 recordedAt: recordedAtString,
             };
         });
@@ -153,16 +154,16 @@ async function getAttendanceRecords(): Promise<{ data: AttendanceRecordWithDetai
         console.error("Error fetching attendance records:", error);
          // More specific error messages
          if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
-            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
+            return { data: [], error: "Access denied. Check Firestore security rules or your account status." };
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
+             return { data: [], error: "Authentication error. You need to be logged in." };
          }
         // Updated error message to reflect the correct required index (date ASC, recordedAt ASC)
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' (зростання) та 'recordedAt' (зростання)). Будь ласка, створіть індекс у консолі Firebase або перевірте поточний запит." };
+             return { data: [], error: "Database error: a required index for the attendance query (on 'date' (ascending) and 'recordedAt' (ascending)) is missing. Please create the index in the Firebase console or check the current query." };
         }
-        return { data: [], error: "Не вдалося завантажити дані відвідуваності. Спробуйте оновити сторінку." };
+        return { data: [], error: "Could not load attendance data. Please try refreshing the page." };
     }
 }
 
@@ -189,11 +190,6 @@ async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
 export default async function AttendancePage() {
   // REMINDER: Ensure Firestore security rules allow authenticated and approved users
   // to read 'attendance', 'clients', and 'classes' collections.
-  // Example rule (allow read if user is authenticated):
-  // match /attendance/{docId} { allow read: if request.auth != null; }
-  // match /clients/{clientId} { allow read: if request.auth != null; }
-  // match /classes/{classId} { allow read: if request.auth != null; }
-  // You might need more specific rules based on user roles or approval status.
 
   const { data: attendanceRecords, error } = await getAttendanceRecords();
   const availableClasses = await getAvailableClasses();
@@ -205,9 +201,9 @@ export default async function AttendancePage() {
             return (
                 <Alert variant="destructive">
                     <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Помилка конфігурації</AlertTitle>
+                    <AlertTitle>Configuration Error</AlertTitle>
                     <AlertDescription>
-                        Не вдалося підключитися до бази даних. Перевірте конфігурацію Firebase.
+                        Could not connect to the database. Please check Firebase configuration.
                     </AlertDescription>
                 </Alert>
             );
@@ -216,7 +212,7 @@ export default async function AttendancePage() {
              return (
                  <Alert variant="destructive">
                      <AlertTriangle className="h-4 w-4" />
-                     <AlertTitle>Помилка завантаження даних</AlertTitle>
+                     <AlertTitle>Error Loading Data</AlertTitle>
                      <AlertDescription>{error}</AlertDescription>
                  </Alert>
              );
@@ -229,7 +225,7 @@ export default async function AttendancePage() {
    return (
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Відвідуваність</h1>
+        <h1 className="text-3xl font-bold">Attendance</h1>
         <AddAttendanceDialog />
       </div>
        {renderContent()}

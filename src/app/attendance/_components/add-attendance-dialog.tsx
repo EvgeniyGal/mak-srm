@@ -8,7 +8,7 @@ import { CalendarIcon, CheckCheck, Loader2, UserCheck } from "lucide-react";
 import { collection, getDocs, getDoc, doc, writeBatch, Timestamp, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 
 import { Button } from "@/components/ui/button";
 import {
@@ -36,18 +36,15 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loading } from "@/components/ui/loading";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { addAttendanceFormSchema, type AddAttendanceFormInput, type ClassChildReferenceInput } from "@/lib/validators"; // Import reference schema
+import { addAttendanceFormSchema, type AddAttendanceFormInput, type ClassChildReferenceInput } from "@/lib/validators";
 import type { Class } from "@/app/classes/types";
-// import type { AttendanceRecord } from "../types"; // We store only IDs now
-import type { Client, Child } from "@/app/clients/types"; // Import Client and Child types
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip
+import type { Client, Child } from "@/app/clients/types";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-// Interface for class options, containing child references (IDs only)
 interface ClassOption extends Pick<Class, 'id' | 'title'> {
-    children: ClassChildReferenceInput[]; // Store only child references (IDs)
+    children: ClassChildReferenceInput[];
 }
 
-// Interface combining child ID reference with fetched client/child info for display
 interface ChildDisplayInfo {
     childId: string;
     childFirstName?: string;
@@ -60,11 +57,11 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [selectedClassChildrenDisplay, setSelectedClassChildrenDisplay] = useState<ChildDisplayInfo[]>([]); // Children info for display
+  const [selectedClassChildrenDisplay, setSelectedClassChildrenDisplay] = useState<ChildDisplayInfo[]>([]);
   const [isLoadingClasses, setIsLoadingClasses] = useState(false);
   const [isLoadingChildrenDetails, setIsLoadingChildrenDetails] = useState(false);
-  const [alreadyAttended, setAlreadyAttended] = useState<Set<string>>(new Set()); // child IDs already marked
-  const [clientsCache, setClientsCache] = useState<Map<string, Client>>(new Map()); // Cache full client objects
+  const [alreadyAttended, setAlreadyAttended] = useState<Set<string>>(new Set());
+  const [clientsCache, setClientsCache] = useState<Map<string, Client>>(new Map());
   const { toast } = useToast();
   const isDbAvailable = !!db;
 
@@ -73,14 +70,13 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     defaultValues: {
       date: initialDate || new Date(),
       classId: "",
-      attendedChildren: {}, // Keyed by childId
+      attendedChildren: {},
     },
   });
 
   const selectedClassId = form.watch("classId");
   const selectedDate = form.watch("date");
 
-  // Fetch all classes for the dropdown
   useEffect(() => {
     async function fetchClasses() {
       if (!isOpen || !db) return;
@@ -90,11 +86,10 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         const classesCol = collection(db, 'classes');
         const classesSnapshot = await getDocs(query(classesCol, orderBy('title')));
         const classOptions: ClassOption[] = classesSnapshot.docs.map(docSnap => {
-           const data = docSnap.data() as Class; // Fetch full class data initially
+           const data = docSnap.data() as Class;
            return {
              id: docSnap.id,
              title: data.title,
-             // Map full children references to store only IDs in ClassOption
              children: (data.children || []).map(ref => ({
                 childId: ref.childId,
                 clientId: ref.clientId,
@@ -103,8 +98,8 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         });
         setClasses(classOptions);
       } catch (error) {
-        console.error("Не вдалося завантажити список занять:", error);
-        toast({ title: "Помилка", description: "Не вдалося завантажити список занять.", variant: "destructive" });
+        console.error("Failed to load class list:", error);
+        toast({ title: "Error", description: "Failed to load class list.", variant: "destructive" });
       } finally {
         setIsLoadingClasses(false);
       }
@@ -112,13 +107,12 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     fetchClasses();
   }, [isOpen, isDbAvailable, toast]);
 
-   // Function to fetch client data and update cache
    const fetchAndCacheClientData = useCallback(async (clientIds: string[]) => {
-    if (!db) return;
+    if (!db) return new Map();
     const newClientsCache = new Map(clientsCache);
     const idsToFetch = clientIds.filter(id => !newClientsCache.has(id));
 
-    if (idsToFetch.length === 0) return newClientsCache; // All data is cached
+    if (idsToFetch.length === 0) return newClientsCache;
 
     try {
       const clientPromises = idsToFetch.map(id => getDoc(doc(db, 'clients', id)));
@@ -127,19 +121,18 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
       clientDocs.forEach((clientDoc) => {
         if (clientDoc.exists()) {
           const clientData = clientDoc.data() as Client;
-          newClientsCache.set(clientDoc.id, { id: clientDoc.id, ...clientData }); // Store full client data
+          newClientsCache.set(clientDoc.id, { id: clientDoc.id, ...clientData });
         }
       });
-      setClientsCache(newClientsCache); // Update state cache
+      setClientsCache(newClientsCache);
       return newClientsCache;
     } catch (error) {
-      console.error("Не вдалося завантажити дані клієнтів:", error);
-      toast({ title: "Помилка", description: "Не вдалося завантажити дані батьків.", variant: "destructive" });
-      return newClientsCache; // Return potentially partially updated cache
+      console.error("Failed to load client data:", error);
+      toast({ title: "Error", description: "Failed to load parent data.", variant: "destructive" });
+      return newClientsCache;
     }
   }, [db, toast, clientsCache]);
 
-  // Fetch children details for the selected class and check existing attendance
   useEffect(() => {
     async function updateChildrenDetailsAndAttendance() {
       if (!selectedClassId || !selectedDate || !db) {
@@ -151,16 +144,13 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
       setIsLoadingChildrenDetails(true);
       const selectedClass = classes.find(c => c.id === selectedClassId);
-      const childrenRefs = selectedClass?.children || []; // These are ClassChildReferenceInput (IDs only)
+      const childrenRefs = selectedClass?.children || [];
 
-      // Fetch client data for the children in the selected class
-      const clientIds = [...new Set(childrenRefs.map(child => child.clientId))]; // Unique client IDs
+      const clientIds = [...new Set(childrenRefs.map(child => child.clientId))];
       const updatedClientsCache = await fetchAndCacheClientData(clientIds);
 
-      // Map children refs to display info, fetching names from cache
        const childrenWithDisplayInfo: ChildDisplayInfo[] = childrenRefs.map(childRef => {
            const clientInfo = updatedClientsCache.get(childRef.clientId);
-           // Find the specific child within the client's data
            const childData = clientInfo?.children?.find(c => c.id === childRef.childId);
            return {
                childId: childRef.childId,
@@ -172,8 +162,6 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
        });
        setSelectedClassChildrenDisplay(childrenWithDisplayInfo);
 
-
-      // Check for existing attendance records for this class and date
       const dateString = format(selectedDate, 'yyyy-MM-dd');
       const attendanceCol = collection(db, 'attendance');
       const q = query(attendanceCol, where('classId', '==', selectedClassId), where('date', '==', dateString));
@@ -186,16 +174,15 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
         });
         setAlreadyAttended(attendedIds);
 
-        // Pre-fill checkboxes based on fetched attendance and selected class children
         const initialAttended: Record<string, boolean> = {};
         childrenWithDisplayInfo.forEach(child => {
-             initialAttended[child.childId] = attendedIds.has(child.childId); // Use childId as key
+             initialAttended[child.childId] = attendedIds.has(child.childId);
         });
         form.setValue('attendedChildren', initialAttended);
 
       } catch (error) {
-        console.error("Не вдалося перевірити існуючі записи відвідуваності:", error);
-        toast({ title: "Помилка", description: "Не вдалося перевірити існуючі записи.", variant: "destructive" });
+        console.error("Failed to check existing attendance records:", error);
+        toast({ title: "Error", description: "Failed to check existing records.", variant: "destructive" });
         setAlreadyAttended(new Set());
         form.setValue('attendedChildren', {});
       } finally {
@@ -212,14 +199,14 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     console.log("Submitting attendance:", values);
 
     if (!db) {
-      toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+      toast({ title: "Error", description: "Database is unavailable.", variant: "destructive" });
       setIsSubmitting(false);
       return;
     }
 
     const selectedClass = classes.find(c => c.id === values.classId);
     if (!selectedClass) {
-      toast({ title: "Помилка", description: "Обране заняття не знайдено.", variant: "destructive" });
+      toast({ title: "Error", description: "Selected class not found.", variant: "destructive" });
       setIsSubmitting(false);
       return;
     }
@@ -232,21 +219,19 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
     for (const childId in values.attendedChildren) {
         const attended = values.attendedChildren[childId];
-        // Find the corresponding child reference in the selected class definition
         const childRef = selectedClass.children.find(c => c.childId === childId);
 
-        if (!childRef) continue; // Should not happen if data is consistent
+        if (!childRef) continue;
 
         const docId = `${dateString}_${values.classId}_${childId}`;
         const attendanceDocRef = doc(attendanceCol, docId);
 
         if (attended && !alreadyAttended.has(childId)) {
-            // Store only necessary IDs and the date
             batch.set(attendanceDocRef, {
                 date: dateString,
                 classId: values.classId,
                 childId: childId,
-                clientId: childRef.clientId, // Get clientId from the reference
+                clientId: childRef.clientId,
                 recordedAt: Timestamp.now(),
             });
             recordsAddedCount++;
@@ -271,17 +256,17 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
         setIsOpen(false);
         toast({
-            title: "Відвідуваність збережено",
-            description: `${recordsAddedCount > 0 ? `Додано ${recordsAddedCount} запис(ів). ` : ''}${recordsRemovedCount > 0 ? `Видалено ${recordsRemovedCount} запис(ів).` : ''}`,
+            title: "Attendance Saved",
+            description: `${recordsAddedCount > 0 ? `Added ${recordsAddedCount} record(s). ` : ''}${recordsRemovedCount > 0 ? `Removed ${recordsRemovedCount} record(s).` : ''}`,
             variant: "default",
         });
          window.location.reload();
 
     } catch (error) {
-        console.error("Не вдалося зберегти відвідуваність:", error);
+        console.error("Failed to save attendance:", error);
         toast({
-            title: "Помилка збереження",
-            description: "Не вдалося зберегти відвідуваність. Спробуйте ще раз.",
+            title: "Save Error",
+            description: "Failed to save attendance. Please try again.",
             variant: "destructive",
         });
     } finally {
@@ -294,14 +279,14 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button disabled={!isDbAvailable}>
-          <UserCheck className="mr-2 h-4 w-4" /> Відмітити відвідуваність
+          <UserCheck className="mr-2 h-4 w-4" /> Mark Attendance
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Відмітити відвідуваність</DialogTitle>
+          <DialogTitle>Mark Attendance</DialogTitle>
           <DialogDescription>
-            {isDbAvailable ? 'Оберіть дату, заняття та відмітьте присутніх дітей.' : 'База даних недоступна.'}
+            {isDbAvailable ? 'Select date, class, and mark present children.' : 'Database is unavailable.'}
           </DialogDescription>
         </DialogHeader>
         {isDbAvailable ? (
@@ -312,7 +297,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                 name="date"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Дата</FormLabel>
+                    <FormLabel>Date</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
@@ -324,9 +309,9 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                             )}
                           >
                             {field.value ? (
-                              format(field.value, "PPP", { locale: uk })
+                              format(field.value, "PPP", { locale: enUS }) // Changed to enUS
                             ) : (
-                              <span>Оберіть дату</span>
+                              <span>Select a date</span>
                             )}
                             <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                           </Button>
@@ -338,7 +323,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                           selected={field.value}
                           onSelect={(date) => date && field.onChange(date)}
                           initialFocus
-                          locale={uk}
+                          locale={enUS} // Changed to enUS
                            disabled={(date) => date > new Date()}
                         />
                       </PopoverContent>
@@ -353,11 +338,11 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
                 name="classId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Заняття</FormLabel>
+                    <FormLabel>Class</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingClasses}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder={isLoadingClasses ? "Завантаження..." : "Оберіть заняття"} />
+                          <SelectValue placeholder={isLoadingClasses ? "Loading..." : "Select a class"} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -373,44 +358,44 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
               {selectedClassId && (
                 <FormItem>
-                  <FormLabel>Діти на занятті</FormLabel>
+                  <FormLabel>Children in Class</FormLabel>
                   {isLoadingChildrenDetails ? (
-                     <Loading message="Завантаження деталей дітей..." />
+                     <Loading message="Loading children details..." />
                   ) : selectedClassChildrenDisplay.length === 0 ? (
-                     <p className="text-sm text-muted-foreground py-2">На це заняття ще не записано жодної дитини.</p>
+                     <p className="text-sm text-muted-foreground py-2">No children are enrolled in this class yet.</p>
                   ) : (
                     <ScrollArea className="h-[200px] w-full rounded-md border p-4">
                       <div className="space-y-2">
                         {selectedClassChildrenDisplay.map(child => (
                           <FormField
-                            key={child.childId} // Use childId as key
+                            key={child.childId}
                             control={form.control}
-                            name={`attendedChildren.${child.childId}`} // Use childId in the name
+                            name={`attendedChildren.${child.childId}`}
                             render={({ field }) => (
                               <FormItem className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-3 shadow-sm">
                                 <FormControl>
                                    <Checkbox
                                       checked={field.value ?? false}
                                       onCheckedChange={field.onChange}
-                                      id={`child-${child.childId}`} // Use childId in ID
+                                      id={`child-${child.childId}`}
                                     />
                                 </FormControl>
                                 <FormLabel htmlFor={`child-${child.childId}`} className="font-normal flex-1 cursor-pointer">
                                    <div>
-                                       {child.childFirstName || 'Невідома дитина'}
+                                       {child.childFirstName || 'Unknown Child'}
                                         <div className="text-xs text-muted-foreground">
                                              ({child.clientFirstName} {child.clientLastName})
                                         </div>
                                    </div>
                                 </FormLabel>
-                                {alreadyAttended.has(child.childId) && ( // Check using childId
+                                {alreadyAttended.has(child.childId) && (
                                     <TooltipProvider delayDuration={100}>
                                         <Tooltip>
                                             <TooltipTrigger>
                                                  <CheckCheck className="h-4 w-4 text-green-600" />
                                             </TooltipTrigger>
                                             <TooltipContent>
-                                                <p>Вже відмічено на цю дату</p>
+                                                <p>Already marked for this date</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>
@@ -428,15 +413,15 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                  Скасувати
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting || isLoadingClasses || isLoadingChildrenDetails || !selectedClassId || selectedClassChildrenDisplay.length === 0}>
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                     </>
                   ) : (
-                    "Зберегти відвідуваність"
+                    "Save Attendance"
                   )}
                 </Button>
               </DialogFooter>
@@ -444,7 +429,7 @@ export function AddAttendanceDialog({ initialDate }: { initialDate?: Date }) {
           </Form>
         ) : (
           <div className="py-4 text-center text-muted-foreground">
-            Неможливо відмітити відвідуваність через проблеми з базою даних.
+            Cannot mark attendance due to database issues.
           </div>
         )}
       </DialogContent>

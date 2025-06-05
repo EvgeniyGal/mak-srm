@@ -4,49 +4,49 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import { format, parseISO } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 import { useState, useEffect } from 'react';
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AttendanceRecordWithDetails } from "../types"; // Import the type with details
+import { AttendanceRecordWithDetails } from "../types";
 import { DeleteAttendanceDialog } from "./delete-attendance-dialog";
 
 // Client-side component to render the formatted date safely
-function FormattedDate({ dateValue }: { dateValue?: string }) { // Accept string date
+function FormattedDate({ dateValue }: { dateValue?: string }) {
     const [formattedDate, setFormattedDate] = useState<string | null>(null);
 
     useEffect(() => {
         let date: Date | null = null;
         try {
             if (dateValue) {
-                 date = new Date(dateValue); // Parse ISO string
+                 date = new Date(dateValue);
                  if (isNaN(date.getTime())) {
                     date = null;
                  }
             }
 
             if (date) {
-                setFormattedDate(format(date, "PPP p", { locale: uk }));
+                setFormattedDate(format(date, "PPP p", { locale: enUS })); // Changed to enUS
             } else {
-                setFormattedDate("Невірно");
+                setFormattedDate("Invalid");
             }
         } catch (e) {
             console.error("Error parsing/formatting recordedAt:", dateValue, e);
-            setFormattedDate("Помилка");
+            setFormattedDate("Error");
         }
     }, [dateValue]);
 
      if (formattedDate === null) {
-        return <div className="text-sm text-muted-foreground italic">Завантаження...</div>;
+        return <div className="text-sm text-muted-foreground italic">Loading...</div>;
      }
 
     return <div className="text-sm text-muted-foreground">{formattedDate}</div>;
 }
 
 
-export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the type with details
+export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [
   {
     accessorKey: "date",
     header: ({ column }) => (
@@ -54,7 +54,7 @@ export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the ty
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Дата
+        Date
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
@@ -63,23 +63,23 @@ export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the ty
         if (typeof dateString !== 'string') return null;
         try {
             const date = parseISO(dateString + 'T00:00:00Z');
-            return <div className="pl-4">{format(date, "PPP", { locale: uk })}</div>;
+            return <div className="pl-4">{format(date, "PPP", { locale: enUS })}</div>; // Changed to enUS
         } catch (e) {
             console.error("Error parsing date:", dateString, e);
-            return <div className="pl-4 text-destructive">Невірна дата</div>;
+            return <div className="pl-4 text-destructive">Invalid date</div>;
         }
     },
     sortingFn: 'datetime',
     filterFn: 'equalsString',
   },
   {
-    accessorKey: "childName", // Use the fetched childName
+    accessorKey: "childName",
     header: ({ column }) => (
       <Button
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Дитина
+        Child
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
@@ -93,27 +93,26 @@ export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the ty
     ),
   },
   {
-    accessorKey: "className", // Use the fetched className
+    accessorKey: "className",
     header: ({ column }) => (
       <Button
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Заняття
+        Class
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
      cell: ({ row }) => <div className="pl-4">{row.getValue("className")}</div>,
   },
    {
-    accessorKey: "classId", // Still needed for filtering
+    accessorKey: "classId",
     header: undefined,
     cell: undefined,
     enableHiding: true,
     enableSorting: false,
     filterFn: 'equalsString',
   },
-  // Removed recordedAt column as requested
   {
     id: "actions",
     cell: function Cell({ row }) {
@@ -127,14 +126,14 @@ export const columns: ColumnDef<AttendanceRecordWithDetails>[] = [ // Use the ty
             size="icon"
             className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={() => setIsDeleteDialogOpen(true)}
-            aria-label="Видалити запис"
+            aria-label="Delete record"
           >
              <Trash2 className="h-4 w-4" />
           </Button>
           <DeleteAttendanceDialog
             recordId={record.id}
-            recordDate={record.date} // Pass date string
-            childName={record.childName} // Pass names from detailed record
+            recordDate={record.date}
+            childName={record.childName}
             className={record.className}
             isOpen={isDeleteDialogOpen}
             onOpenChange={setIsDeleteDialogOpen}
