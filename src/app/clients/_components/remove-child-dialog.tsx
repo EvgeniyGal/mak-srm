@@ -44,8 +44,8 @@ export function RemoveChildDialog({
     if (!db) {
       console.error("Firestore DB instance is not available.");
       toast({
-        title: "Помилка",
-        description: "Не вдалося підключитися до бази даних.",
+        title: "Error",
+        description: "Could not connect to the database.",
         variant: "destructive",
       });
       setIsDeleting(false);
@@ -66,19 +66,19 @@ export function RemoveChildDialog({
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Дитину видалено",
-        description: `${childToRemove.firstName} успішно видалено.`,
+        title: "Child Removed",
+        description: `${childToRemove.firstName} successfully removed.`,
         variant: "default",
       });
       window.location.reload(); // Simple refresh
 
     } catch (error) {
-      console.error("Не вдалося видалити дитину:", error);
+      console.error("Failed to remove child:", error);
       // Firestore might have issues matching the object exactly if it was modified elsewhere.
       // Fetching the client doc and manually filtering might be a fallback.
       toast({
-        title: "Помилка",
-        description: "Не вдалося видалити дитину. Можливо, дані застаріли. Спробуйте оновити сторінку.",
+        title: "Error",
+        description: "Failed to remove child. Data might be outdated. Please refresh the page.",
         variant: "destructive",
       });
     } finally {
@@ -90,21 +90,21 @@ export function RemoveChildDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
           <AlertDialogDescription>
             {isDbAvailable ? (
               <>
-                Ця дія видалить запис дитини{" "}
-                <strong>{childToRemove.firstName}</strong> з цього клієнта. {/* Changed text */}
-                Цю дію неможливо скасувати.
+                This action will remove the child record for{" "}
+                <strong>{childToRemove.firstName}</strong> from this client. {/* Changed text */}
+                This action cannot be undone.
               </>
             ) : (
-              <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+              <span className="text-destructive">Database is unavailable. Deletion is not possible.</span>
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleRemove}
             disabled={isDeleting || !isDbAvailable}
@@ -112,11 +112,11 @@ export function RemoveChildDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Removing...
               </>
             ) : (
               <>
-                <UserMinus className="mr-2 h-4 w-4" /> Так, видалити дитину
+                <UserMinus className="mr-2 h-4 w-4" /> Yes, remove child
               </>
             )}
           </AlertDialogAction>
@@ -125,3 +125,4 @@ export function RemoveChildDialog({
     </AlertDialog>
   );
 }
+

@@ -83,8 +83,8 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
       if (!db) {
         console.error("Firestore DB instance is not available.");
         toast({
-            title: "Помилка",
-            description: "Не вдалося підключитися до бази даних. Зміни не збережено.",
+            title: "Error",
+            description: "Could not connect to the database. Changes not saved.",
             variant: "destructive",
         });
         return;
@@ -102,17 +102,17 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
 
         onOpenChange(false); // Close dialog on success
         toast({
-           title: "Клієнта оновлено", // Changed text
-           description: `${values.firstName} ${values.lastName} успішно оновлено.`,
+           title: "Client Updated", // Changed text
+           description: `${values.firstName} ${values.lastName} successfully updated.`,
             variant: "default",
         });
         // Consider revalidating data or using real-time listeners
          window.location.reload(); // Simple refresh for now
      } catch (error) {
-        console.error("Не вдалося оновити клієнта:", error); // Changed text
+        console.error("Failed to update client:", error); // Changed text
         toast({
-           title: "Помилка",
-           description: "Не вдалося оновити клієнта. Будь ласка, спробуйте ще раз.", // Changed text
+           title: "Error",
+           description: "Failed to update client. Please try again.", // Changed text
            variant: "destructive",
         });
      }
@@ -123,12 +123,11 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Редагувати клієнта</DialogTitle> {/* Changed text */}
+          <DialogTitle>Edit Client</DialogTitle> {/* Changed text */}
            <DialogDescription>
             {isDbAvailable
-                ? `Оновіть дані для ${client.firstName} ${client.lastName}. Натисніть "Зберегти зміни", коли закінчите.` // Changed variable
-                : 'База даних недоступна. Неможливо редагувати клієнта.' // Changed text
-            }
+                ? `Update details for ${client.firstName} ${client.lastName}. Click "Save Changes" when finished.` // Changed variable
+                : 'Database is unavailable. Cannot edit client.'} {/* Changed text */}
           </DialogDescription>
         </DialogHeader>
          {isDbAvailable ? (
@@ -139,9 +138,9 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 name="firstName"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Ім'я</FormLabel>
+                    <FormLabel>First Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Іван" {...field} />
+                        <Input placeholder="John" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -152,9 +151,9 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 name="lastName"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Прізвище</FormLabel>
+                    <FormLabel>Last Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Петров" {...field} />
+                        <Input placeholder="Doe" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -165,7 +164,7 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 name="phone"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Номер телефону</FormLabel>
+                    <FormLabel>Phone Number</FormLabel>
                     <FormControl>
                        {/* Updated placeholder to reflect expected format */}
                         <Input type="tel" placeholder="+380XXXXXXXXX" {...field} />
@@ -179,9 +178,9 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 name="email"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Електронна пошта (необов'язково)</FormLabel>
+                    <FormLabel>Email (optional)</FormLabel>
                     <FormControl>
-                        <Input type="email" placeholder="ivan.petrov@example.com" {...field} />
+                        <Input type="email" placeholder="john.doe@example.com" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -192,9 +191,9 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 name="comment"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Коментар (необов'язково)</FormLabel>
+                    <FormLabel>Comment (optional)</FormLabel>
                     <FormControl>
-                        <Textarea placeholder="Будь-які додаткові нотатки..." {...field} />
+                        <Textarea placeholder="Any additional notes..." {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -203,15 +202,15 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
                 {/* Children are now managed via the ChildrenCell component, no direct form field here */}
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                    Скасувати
+                    Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
                     {isSubmitting ? (
                     <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження змін...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving changes...
                     </>
                     ) : (
-                    "Зберегти зміни"
+                    "Save Changes"
                     )}
                 </Button>
                 </DialogFooter>
@@ -219,7 +218,7 @@ export function EditClientDialog({ client, isOpen, onOpenChange }: EditClientDia
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо редагувати клієнта через проблеми з підключенням до бази даних. {/* Changed text */}
+                 Cannot edit client due to database connection issues. {/* Changed text */}
              </div>
         )}
       </DialogContent>

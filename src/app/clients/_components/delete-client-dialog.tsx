@@ -44,8 +44,8 @@ export function DeleteClientDialog({ // Renamed component
      if (!db) {
         console.error("Firestore DB instance is not available.");
         toast({
-            title: "Помилка",
-            description: "Не вдалося підключитися до бази даних. Видалення неможливе.",
+            title: "Error",
+            description: "Could not connect to the database. Deletion failed.",
             variant: "destructive",
         });
          setIsDeleting(false);
@@ -61,17 +61,17 @@ export function DeleteClientDialog({ // Renamed component
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Клієнта видалено", // Changed text
-        description: `${clientName} успішно видалено.`, // Changed variable
+        title: "Client Deleted", // Changed text
+        description: `${clientName} successfully deleted.`, // Changed variable
          variant: "default",
       });
        // Consider revalidating data or using real-time listeners
        window.location.reload(); // Simple refresh for now
     } catch (error) {
-      console.error("Не вдалося видалити клієнта:", error); // Changed text
+      console.error("Failed to delete client:", error); // Changed text
       toast({
-        title: "Помилка",
-        description: "Не вдалося видалити клієнта. Будь ласка, спробуйте ще раз.", // Changed text
+        title: "Error",
+        description: "Failed to delete client. Please try again.", // Changed text
         variant: "destructive",
       });
     } finally {
@@ -83,21 +83,21 @@ export function DeleteClientDialog({ // Renamed component
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить запис клієнта{" "} {/* Changed text */}
-                 <strong>{clientName}</strong> та видалить їхні дані з наших серверів. {/* Changed variable */}
-                 Пов'язані записи дітей потрібно буде обробити окремо. {/* Clarification */}
+                 This action cannot be undone. This will permanently delete the client record for{" "} {/* Changed text */}
+                 <strong>{clientName}</strong> and remove their data from our servers. {/* Changed variable */}
+                 Related children records will need to be handled separately. {/* Clarification */}
                </>
              ) : (
-               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+               <span className="text-destructive">Database is unavailable. Deletion is not possible.</span>
              )}
            </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting || !isDbAvailable} // Disable if deleting or DB not available
@@ -105,11 +105,11 @@ export function DeleteClientDialog({ // Renamed component
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити клієнта {/* Changed text */}
+                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete client {/* Changed text */}
               </>
             )}
           </AlertDialogAction>
@@ -118,3 +118,4 @@ export function DeleteClientDialog({ // Renamed component
     </AlertDialog>
   );
 }
+

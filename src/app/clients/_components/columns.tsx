@@ -4,6 +4,8 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, UserPlus, UserMinus, PlusCircle } from "lucide-react";
 import { useState } from 'react';
+import { format, parseISO } from 'date-fns'; // Import for date formatting
+import { enUS } from 'date-fns/locale'; // Import English locale for date formatting
 
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +41,19 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
           {children.length > 0 ? (
             children.map((child) => (
               <div key={child.id} className="flex items-center justify-between w-full group">
-                <span className="truncate mr-2 text-sm">{child.firstName}</span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                     <span className="truncate mr-2 text-sm cursor-default">
+                       {child.firstName}
+                       {child.dob && ` (${format(parseISO(child.dob), "P", { locale: enUS })})`}
+                     </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{child.firstName}</p>
+                    {child.dob && <p>Born: {format(parseISO(child.dob), "PPP", { locale: enUS })}</p>}
+                    {child.comment && <p>Comment: {child.comment}</p>}
+                  </TooltipContent>
+                </Tooltip>
                  <div className="flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                      {/* Edit Button */}
                     <Tooltip>
@@ -49,13 +63,13 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
                                 size="icon"
                                 className="h-6 w-6"
                                 onClick={() => setChildToEdit(child)}
-                                aria-label={`Редагувати ${child.firstName}`}
+                                aria-label={`Edit ${child.firstName}`}
                             >
                                 <Pencil className="h-4 w-4 text-muted-foreground" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Редагувати {child.firstName}</p>
+                            <p>Edit {child.firstName}</p>
                         </TooltipContent>
                     </Tooltip>
                     {/* Remove Button */}
@@ -66,20 +80,20 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
                                 size="icon"
                                 className="h-6 w-6"
                                 onClick={() => setChildToRemove(child)}
-                                aria-label={`Видалити ${child.firstName}`}
+                                aria-label={`Remove ${child.firstName}`}
                             >
                                 <UserMinus className="h-4 w-4 text-destructive" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                            <p>Видалити {child.firstName}</p>
+                            <p>Remove {child.firstName}</p>
                         </TooltipContent>
                     </Tooltip>
                  </div>
               </div>
             ))
           ) : (
-            <span className="text-xs text-muted-foreground italic">Немає дітей</span>
+            <span className="text-xs text-muted-foreground italic">No children</span>
           )}
            <Tooltip>
              <TooltipTrigger asChild>
@@ -90,11 +104,11 @@ const ChildrenCell = ({ row }: { row: { original: Client } }) => { // Changed Pa
                     onClick={() => setIsAddChildDialogOpen(true)}
                 >
                     <PlusCircle className="mr-2 h-4 w-4" />
-                    Додати дитину
+                    Add Child
                 </Button>
              </TooltipTrigger>
                 <TooltipContent>
-                    <p>Додати дитину до {client.firstName} {client.lastName}</p> {/* Changed parent to client */}
+                    <p>Add child to {client.firstName} {client.lastName}</p> {/* Changed parent to client */}
                 </TooltipContent>
            </Tooltip>
 
@@ -139,7 +153,7 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Ім'я
+          First Name
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       );
@@ -154,7 +168,7 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Прізвище
+          Last Name
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       );
@@ -163,7 +177,7 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
   },
   {
     accessorKey: "phone",
-    header: "Номер телефону",
+    header: "Phone Number",
      cell: ({ row }) => <div className="">{row.getValue("phone")}</div>,
      enableSorting: false, // Usually phone numbers are not sorted
   },
@@ -184,7 +198,7 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
   },
   {
     accessorKey: "comment",
-    header: "Коментар",
+    header: "Comment",
     cell: ({ row }) => (
         <div className="truncate max-w-[200px]">{row.getValue("comment")}</div> // Limit width
     ),
@@ -192,7 +206,7 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
   },
    {
     accessorKey: "children",
-    header: "Діти",
+    header: "Children",
     cell: ChildrenCell, // Use the custom cell component
     enableSorting: false,
   },
@@ -208,23 +222,23 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Відкрити меню</span>
+                <span className="sr-only">Open menu</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Дії</DropdownMenuLabel>
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
               {/* Removed Copy ID Item and Separator */}
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
-                Редагувати
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setIsDeleteDialogOpen(true)}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Видалити
+                Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -246,3 +260,4 @@ export const columns: ColumnDef<Client>[] = [ // Changed Parent to Client
      enableHiding: false,
   },
 ];
+

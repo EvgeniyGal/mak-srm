@@ -4,8 +4,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, PlusCircle } from "lucide-react";
-import { doc, updateDoc, arrayUnion, getDoc, Timestamp } from "firebase/firestore"; // Import Timestamp
+import { Loader2, PlusCircle, CalendarIcon } from "lucide-react";
+import { doc, updateDoc, arrayUnion, getDoc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,43 +28,42 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
-import { uk } from 'date-fns/locale'; // Import Ukrainian locale
+import { format, parse, isValid, parseISO } from "date-fns";
+import { enUS } from 'date-fns/locale';
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { childSchema, type ChildInput } from "@/lib/validators"; // Use the embedded child schema
-import type { Client } from "../types"; // Import Client type
-import { z } from 'zod'; // Import z
+import { childSchema, type ChildInput } from "@/lib/validators";
+import type { Client } from "../types";
+import { z } from 'zod';
 
 
 interface AddChildDialogProps {
-  clientId: string; // Changed from parentId
+  clientId: string;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-// Define a specific input type for the form, excluding the ID initially
-type AddChildFormInput = Omit<ChildInput, 'id' | 'dob'> & { dob?: Date };
+type AddChildFormInput = Omit<ChildInput, 'id' | 'dob'> & { dob?: string }; // dob as string for input
 
-// Adjust the schema for the form to accept Date for dob
 const addChildFormSchema = childSchema.omit({ id: true }).extend({
-    dob: z.date().optional(), // Accept Date object for the form picker
+  dob: z.string().optional().refine(val => {
+    if (!val) return true; // Optional is fine
+    const parsedDate = parse(val, 'dd.MM.yyyy', new Date());
+    return isValid(parsedDate);
+  }, { message: "Invalid date format. Use DD.MM.YYYY" }),
 });
 
 
-export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialogProps) { // Changed from parentId
+export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const isDbAvailable = !!db;
-  const currentYear = new Date().getFullYear();
-
 
   const form = useForm<AddChildFormInput>({
     resolver: zodResolver(addChildFormSchema),
     defaultValues: {
       firstName: "",
-      dob: undefined, // Initialize dob as undefined
+      dob: "", // Initialize dob as empty string
       comment: "",
     },
   });
@@ -76,8 +75,8 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
     if (!db) {
       console.error("Firestore DB instance is not available.");
       toast({
-        title: "Помилка",
-        description: "Не вдалося підключитися до бази даних.",
+        title: "Error",
+        description: "Could not connect to the database.",
         variant: "destructive",
       });
       setIsSubmitting(false);
@@ -85,40 +84,51 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
     }
 
     try {
-      const clientRef = doc(db, "clients", clientId); // Changed from 'parents' to 'clients', parentId to clientId
+      const clientRef = doc(db, "clients", clientId);
 
-      // Generate a unique ID for the new child (e.g., timestamp + random string)
       const newChildId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
-      // Prepare child data, converting Date to string if necessary
+      let dobToSave: string | undefined = undefined;
+      if (values.dob) {
+        const parsedDate = parse(values.dob, 'dd.MM.yyyy', new Date());
+        if (isValid(parsedDate)) {
+          dobToSave = format(parsedDate, 'yyyy-MM-dd');
+        } else {
+          // This case should be caught by Zod validation, but good to be safe
+          toast({ title: "Error", description: "Invalid date of birth provided.", variant: "destructive" });
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       const newChildData: ChildInput = {
-        ...values,
+        firstName: values.firstName,
         id: newChildId,
-         // Format Date to string (e.g., ISO format) before saving
-        dob: values.dob ? format(values.dob, 'yyyy-MM-dd') : undefined,
+        dob: dobToSave,
+        comment: values.comment,
       };
 
-      await updateDoc(clientRef, { // Changed clientRef
-        children: arrayUnion(newChildData), // Add the new child object to the array
+      await updateDoc(clientRef, {
+        children: arrayUnion(newChildData),
         updatedAt: Timestamp.now(),
       });
 
-      console.log("Child added successfully to client:", clientId); // Changed from parent to client
+      console.log("Child added successfully to client:", clientId);
 
       form.reset();
       onOpenChange(false);
       toast({
-        title: "Дитину додано",
-        description: `${values.firstName} успішно додано.`,
+        title: "Child Added",
+        description: `${values.firstName} successfully added.`,
         variant: "default",
       });
-      window.location.reload(); // Simple refresh
+      window.location.reload();
 
     } catch (error) {
-      console.error("Не вдалося додати дитину:", error);
+      console.error("Failed to add child:", error);
       toast({
-        title: "Помилка",
-        description: "Не вдалося додати дитину. Будь ласка, спробуйте ще раз.",
+        title: "Error",
+        description: "Failed to add child. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -128,14 +138,13 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      {/* Trigger is handled by the button in ChildrenCell */}
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Додати дитину</DialogTitle>
+          <DialogTitle>Add Child</DialogTitle>
           <DialogDescription>
             {isDbAvailable
-              ? 'Заповніть дані нової дитини.'
-              : 'База даних недоступна.'}
+              ? 'Fill in the new child details.'
+              : 'Database is unavailable.'}
           </DialogDescription>
         </DialogHeader>
         {isDbAvailable ? (
@@ -146,9 +155,9 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
                 name="firstName"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Ім'я дитини</FormLabel>
+                    <FormLabel>Child's First Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Марія" {...field} />
+                      <Input placeholder="Mary" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -156,60 +165,27 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
               />
 
                <FormField
-                    control={form.control}
-                    name="dob"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                        <FormLabel>Дата народження (необов'язково)</FormLabel>
-                        <Popover>
-                            <PopoverTrigger asChild>
-                            <FormControl>
-                                <Button
-                                variant={"outline"}
-                                className={cn(
-                                    "w-[240px] pl-3 text-left font-normal",
-                                    !field.value && "text-muted-foreground"
-                                )}
-                                >
-                                {field.value ? (
-                                    format(field.value, "PPP", { locale: uk }) // Use Ukrainian locale
-                                ) : (
-                                    <span>Оберіть дату</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                            </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                                mode="single"
-                                captionLayout="dropdown-buttons"
-                                fromYear={currentYear - 20} // Allow selecting ~20 years back
-                                toYear={currentYear} // Up to the current year
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                disabled={(date) =>
-                                date > new Date() || date < new Date("2000-01-01")
-                                }
-                                initialFocus
-                                locale={uk} // Use Ukrainian locale in Calendar
-                            />
-                            </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-               />
-
+                control={form.control}
+                name="dob"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date of Birth (DD.MM.YYYY, optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="DD.MM.YYYY" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}
                 name="comment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Коментар (необов'язково)</FormLabel>
+                    <FormLabel>Comment (optional)</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Особливості, алергії..." {...field} />
+                      <Textarea placeholder="Special needs, allergies..." {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -217,15 +193,15 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                  Скасувати
+                  Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Додавання...
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Adding...
                     </>
                   ) : (
-                    "Додати дитину"
+                    "Add Child"
                   )}
                 </Button>
               </DialogFooter>
@@ -233,7 +209,7 @@ export function AddChildDialog({ clientId, isOpen, onOpenChange }: AddChildDialo
           </Form>
         ) : (
           <div className="py-4 text-center text-muted-foreground">
-            Неможливо додати дитину через проблеми з базою даних.
+            Cannot add child due to database connection issues.
           </div>
         )}
       </DialogContent>

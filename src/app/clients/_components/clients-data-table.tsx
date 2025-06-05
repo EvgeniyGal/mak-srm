@@ -55,14 +55,10 @@ const globalFilterFn: FilterFn<Client> = (row, columnId, filterValue) => { // Ch
   return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value);
 };
 
-// Function to get the correct Ukrainian plural form for "клієнт"
+// Function to get the correct English plural form for "client"
 function getClientPlural(count: number): string {
-  const num = Math.abs(count) % 100;
-  const num1 = num % 10;
-  if (num > 10 && num < 20) return "клієнтів";
-  if (num1 > 1 && num1 < 5) return "клієнти";
-  if (num1 === 1) return "клієнт";
-  return "клієнтів";
+  if (count === 1) return "client";
+  return "clients";
 }
 
 
@@ -105,7 +101,7 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
          <div className="relative flex-1">
              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтрувати за ім'ям, прізвищем, email, телефоном..." // Updated placeholder
+              placeholder="Filter by name, email, phone..." // Updated placeholder
               value={globalFilter ?? ""} // Bind input to global filter state
               onChange={(event) => setGlobalFilter(event.target.value)} // Update global filter state
               className="pl-10 max-w-sm" // Add padding for the icon
@@ -155,7 +151,7 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
                   colSpan={columns.length} // Keep this dynamic
                   className="h-24 text-center"
                 >
-                  Немає результатів.
+                  No results.
                 </TableCell>
               </TableRow>
             )}
@@ -164,7 +160,7 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {totalClients} {getClientPlural(totalClients)}.
+            Total {totalClients} {getClientPlural(totalClients)}.
         </div>
         <div className="space-x-2">
           <Button
@@ -173,7 +169,7 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Попередня
+            Previous
           </Button>
           <Button
             variant="outline"
@@ -181,10 +177,11 @@ export function ClientsDataTable({ columns, data }: ClientsDataTableProps) { // 
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Наступна
+            Next
           </Button>
         </div>
       </div>
     </div>
   );
 }
+

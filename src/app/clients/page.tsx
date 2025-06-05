@@ -15,12 +15,12 @@ import { columns } from './_components/columns';
 import { AddClientDialog } from './_components/add-client-dialog'; // Changed import
 import type { Client, Child } from './types'; // Changed import from Parent to Client
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Users } from 'lucide-react'; // Added Users icon
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Клієнти - МАК клуб", // Updated title
+  title: "Clients - MAK Club", // Updated title
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
@@ -62,7 +62,7 @@ const processChildren = (childrenData: any[] | undefined): Child[] => {
 async function getClients(): Promise<{ data: Client[], error: string | null }> { // Renamed function, changed Parent to Client
     if (!db) {
         console.error("Firestore database instance is not available in getClients."); // Changed function name in log
-        return { data: [], error: "Не вдалося підключитися до бази даних." };
+        return { data: [], error: "Could not connect to the database." };
     }
     try {
         const clientsCol = collection(db, 'clients'); // Changed collection name
@@ -98,16 +98,16 @@ async function getClients(): Promise<{ data: Client[], error: string | null }> {
         console.error("Error fetching clients:", error); // Changed text
         // More specific error messages
         if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
-            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." }; // Changed text
+            return { data: [], error: "Access denied. Check Firestore security rules or your account status." }; // Changed text
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
+             return { data: [], error: "Authentication error. You need to be logged in." };
         }
         // Check for 'invalid-argument' specifically which might relate to ordering/indexing
         if (error.code === 'invalid-argument' && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування. Перевірте консоль Firebase." };
+             return { data: [], error: "Database error: A required index for sorting is missing. Check Firebase console." };
         }
-        return { data: [], error: "Не вдалося завантажити дані клієнтів. Спробуйте оновити сторінку." }; // Changed text
+        return { data: [], error: "Could not load client data. Please try refreshing the page." }; // Changed text
     }
 }
 
@@ -123,9 +123,9 @@ export default async function ClientsPage() { // Renamed component
             return (
                 <Alert variant="destructive">
                     <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Помилка конфігурації</AlertTitle>
+                    <AlertTitle>Configuration Error</AlertTitle>
                     <AlertDescription>
-                        Не вдалося підключитися до бази даних. Будь ласка, перевірте конфігурацію Firebase (зокрема projectId та apiKey в змінних середовища).
+                        Could not connect to the database. Please check Firebase configuration (especially projectId and apiKey in environment variables).
                     </AlertDescription>
                 </Alert>
             );
@@ -134,7 +134,7 @@ export default async function ClientsPage() { // Renamed component
              return (
                  <Alert variant="destructive">
                      <AlertTriangle className="h-4 w-4" />
-                     <AlertTitle>Помилка завантаження даних</AlertTitle>
+                     <AlertTitle>Error Loading Data</AlertTitle>
                      <AlertDescription>{error}</AlertDescription>
                  </Alert>
              );
@@ -142,9 +142,9 @@ export default async function ClientsPage() { // Renamed component
          if (isDataEmpty && !error) { // Ensure no error before showing "no data"
              return (
                  <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Немає даних</AlertTitle>
-                    <AlertDescription>Ще не додано жодного клієнта. Натисніть "Додати клієнта", щоб почати.</AlertDescription> {/* Changed text */}
+                    <Users className="h-4 w-4" /> {/* Changed icon */}
+                    <AlertTitle>No Data</AlertTitle>
+                    <AlertDescription>No clients have been added yet. Click "Add Client" to get started.</AlertDescription> {/* Changed text */}
                  </Alert>
              );
         }
@@ -155,20 +155,21 @@ export default async function ClientsPage() { // Renamed component
         // Fallback for unexpected states, potentially show loading or different error
          // If not loading, not error, not empty, but still no clients, show loading as fallback
          if (!error && !isDataEmpty && clients.length === 0) { // Changed variable
-            return <Loading />;
+            return <Loading message="Loading clients..." />;
          }
 
          // Default fallback (should ideally not be reached if logic above is correct)
-         return <Loading />;
+         return <Loading message="Loading..." />;
     }
 
    return (
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Клієнти</h1> {/* Changed text */}
+        <h1 className="text-3xl font-bold">Clients</h1> {/* Changed text */}
         <AddClientDialog /> {/* Changed component */}
       </div>
        {renderContent()}
     </div>
   );
 };
+
