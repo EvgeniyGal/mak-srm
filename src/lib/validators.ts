@@ -11,7 +11,7 @@ export const childSchema = z.object({
   firstName: z.string().min(1, { message: "Child's first name is required" }),
   dob: z.string().optional().refine(val => { // Validate DD.MM.YYYY format if present
     if (!val) return true;
-    const parsedDate = parse(val, 'dd.MM.yyyy', new Date());
+    const parsedDate = parse(val, 'dd.MM.yyyy', new Date()); // Assuming English locale for parsing input
     return isValid(parsedDate);
   }, { message: "Invalid date format. Use DD.MM.YYYY" }),
   comment: z.string().optional(),
@@ -39,23 +39,18 @@ export type ClientInput = z.infer<typeof clientSchema>; // Renamed from ParentIn
 // Schema for a reference to a class stored within a Teacher document
 export const teacherClassReferenceSchema = z.object({
     classId: z.string().min(1, { message: "Class ID is required" }),
-    // title: z.string().min(1, { message: "Назва заняття обов'язкова" }), // Removed title
 });
 export type TeacherClassReferenceInput = z.infer<typeof teacherClassReferenceSchema>;
 
 // Schema for a reference to a teacher stored within a Class document
 export const classTeacherReferenceSchema = z.object({
     teacherId: z.string().min(1, { message: "Teacher ID is required" }),
-    // Including names for easier display, though they might become stale if teacher name changes
-    // firstName: z.string().min(1, { message: "Ім'я викладача обов'язкове" }), // Removed firstName
-    // lastName: z.string().min(1, { message: "Прізвище викладача обов'язкове" }), // Removed lastName
 });
 export type ClassTeacherReferenceInput = z.infer<typeof classTeacherReferenceSchema>;
 
 // Schema for a reference to a child stored within a Class document
 export const classChildReferenceSchema = z.object({
   childId: z.string().min(1, { message: "Child ID is required" }),
-  // firstName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }), // Removed firstName
   clientId: z.string().min(1, { message: "Client ID is required" }),
 });
 export type ClassChildReferenceInput = z.infer<typeof classChildReferenceSchema>;
@@ -90,8 +85,8 @@ export const teacherSchema = z.object({
     firstName: z.string().min(1, { message: "First name is required" }),
     lastName: z.string().min(1, { message: "Last name is required" }),
     phone: z.string()
-             .min(13, { message: "Phone number must be 13 characters (+380XXXXXXXXX)" }) // Updated min length
-             .regex(phoneRegex, { message: "Invalid phone number format (expected +380XXXXXXXXX)" }) // Updated message
+             .min(13, { message: "Phone number must be 13 characters (+380XXXXXXXXX)" })
+             .regex(phoneRegex, { message: "Invalid phone number format (expected +380XXXXXXXXX)" })
              .optional().or(z.literal('')), // Optional phone
     email: z.string().email({ message: "Invalid email address" }).optional().or(z.literal('')), // Optional email
     assignedClasses: z.array(teacherClassReferenceSchema).optional().default([]), // Use reference schema
@@ -105,12 +100,8 @@ export type TeacherInput = z.infer<typeof teacherSchema>;
 export const attendanceRecordSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Date must be in YYYY-MM-DD format" }),
   classId: z.string().min(1, { message: "Class ID is required" }),
-  // className: z.string().min(1, { message: "Назва заняття обов'язкова" }), // Removed
   childId: z.string().min(1, { message: "Child ID is required" }),
-  // childName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }), // Removed
   clientId: z.string().min(1, { message: "Client ID is required" }),
-  // clientFirstName: z.string().optional(), // Removed
-  // clientLastName: z.string().optional(), // Removed
 });
 export type AttendanceRecordInput = z.infer<typeof attendanceRecordSchema>;
 
@@ -132,12 +123,8 @@ export type AddAttendanceFormInput = z.infer<typeof addAttendanceFormSchema>;
 export const paymentRecordSchema = z.object({
   paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Payment date must be in YYYY-MM-DD format" }),
   classId: z.string().min(1, { message: "Class ID is required" }),
-  // className: z.string().min(1, { message: "Назва заняття обов'язкова" }), // Removed
   childId: z.string().min(1, { message: "Child ID is required" }),
-  // childName: z.string().min(1, { message: "Ім'я дитини обов'язкове" }), // Removed
   clientId: z.string().min(1, { message: "Client ID is required" }),
-  // clientFirstName: z.string().optional(), // Removed
-  // clientLastName: z.string().optional(), // Removed
   amount: z.coerce.number().positive({ message: "Amount must be a positive number" }),
 });
 export type PaymentRecordInput = z.infer<typeof paymentRecordSchema>;
@@ -150,4 +137,5 @@ export const addPaymentFormSchema = z.object({
   amount: z.coerce.number().positive({ message: "Amount must be a positive number" }),
 });
 export type AddPaymentFormInput = z.infer<typeof addPaymentFormSchema>;
+
 

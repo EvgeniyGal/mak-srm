@@ -79,8 +79,8 @@ export function ManageClassTeachersDialog({
         } as PotentialTeacher));
         setPotentialTeachers(allPotentialTeachers);
       } catch (error) {
-        console.error("Не вдалося завантажити список викладачів:", error);
-        toast({ title: "Помилка", description: "Не вдалося завантажити список викладачів.", variant: "destructive" });
+        console.error("Failed to load list of teachers:", error);
+        toast({ title: "Error", description: "Failed to load list of teachers.", variant: "destructive" });
       } finally {
         setIsLoadingTeachers(false);
       }
@@ -110,13 +110,13 @@ export function ManageClassTeachersDialog({
 
       if (!db || !classId) { // Add check for classId
         console.error("Firestore DB instance or classId is not available.");
-        toast({ title: "Помилка", description: "База даних недоступна або ID заняття відсутній.", variant: "destructive" });
+        toast({ title: "Error", description: "Database unavailable or Class ID missing.", variant: "destructive" });
         setIsUpdating(false);
         return;
      }
 
      // --- Fetch necessary data for batch update ---
-     let classTitle = "Невідоме заняття";
+     let classTitle = "Unknown Class";
      let teacherDataCache = new Map<string, Teacher>(); // Cache teacher data for batch update
      const classRef = doc(db, "classes", classId);
 
@@ -141,7 +141,7 @@ export function ManageClassTeachersDialog({
 
      } catch (error) {
          console.error("Failed to fetch class or teacher details:", error);
-         toast({ title: "Помилка", description: "Не вдалося отримати деталі заняття або викладача.", variant: "destructive" });
+         toast({ title: "Error", description: "Failed to get class or teacher details.", variant: "destructive" });
          setIsUpdating(false);
          return;
      }
@@ -216,12 +216,12 @@ export function ManageClassTeachersDialog({
         setCurrentTeacherRefs(newTeacherRefsForClass); // Update internal state
 
         onOpenChange(false);
-        toast({ title: "Список викладачів оновлено", description: `Оновлено для заняття "${classTitle}" та відповідних викладачів.`, variant: "default" });
+        toast({ title: "Teachers List Updated", description: `Updated for class "${classTitle}" and relevant teachers.`, variant: "default" });
         window.location.reload();
 
      } catch (error) {
-        console.error("Не вдалося виконати пакетне оновлення:", error);
-        toast({ title: "Помилка пакетного оновлення", description: `Не вдалося зберегти зміни. ${error instanceof Error ? error.message : ''}`, variant: "destructive" });
+        console.error("Failed to execute batch update:", error);
+        toast({ title: "Batch Update Error", description: `Failed to save changes. ${error instanceof Error ? error.message : ''}`, variant: "destructive" });
      } finally {
          setIsUpdating(false);
      }
@@ -232,9 +232,9 @@ export function ManageClassTeachersDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Керувати викладачами заняття</DialogTitle>
+          <DialogTitle>Manage Class Teachers</DialogTitle>
           <DialogDescription>
-             Призначте або видаліть викладачів для цього заняття.
+             Assign or remove teachers for this class.
           </DialogDescription>
         </DialogHeader>
          {isDbAvailable ? (
@@ -242,7 +242,7 @@ export function ManageClassTeachersDialog({
                <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                     placeholder="Пошук за ім'ям викладача..."
+                     placeholder="Search by teacher name..."
                      value={searchTerm}
                      onChange={(e) => setSearchTerm(e.target.value)}
                      className="pl-10"
@@ -250,9 +250,9 @@ export function ManageClassTeachersDialog({
                </div>
 
                 {isLoadingTeachers ? (
-                   <Loading message="Завантаження викладачів..." />
+                   <Loading message="Loading teachers..." />
                 ) : potentialTeachers.length === 0 ? (
-                     <p className="text-center text-muted-foreground py-4">Не знайдено викладачів для додавання.</p>
+                     <p className="text-center text-muted-foreground py-4">No teachers found to add.</p>
                  ) : (
                     <ScrollArea className="h-[40vh] border rounded-md p-2">
                         <div className="space-y-2">
@@ -268,14 +268,14 @@ export function ManageClassTeachersDialog({
                             >
                                 <div>
                                 <p className="font-medium">{teacher.firstName} {teacher.lastName}</p>
-                                <p className="text-xs text-muted-foreground">{teacher.email || teacher.phone || 'Немає контакту'}</p>
+                                <p className="text-xs text-muted-foreground">{teacher.email || teacher.phone || 'No contact'}</p>
                                 </div>
                                 <Button
                                 variant={isSelected ? "destructive" : "default"}
                                 size="sm"
                                 onClick={() => handleToggleTeacher(teacher)}
                                 disabled={isUpdating}
-                                aria-label={isSelected ? `Видалити ${teacher.firstName}` : `Призначити ${teacher.firstName}`}
+                                aria-label={isSelected ? `Remove ${teacher.firstName}` : `Assign ${teacher.firstName}`}
                                 >
                                 {isSelected ? (
                                     <UserX className="h-4 w-4" />
@@ -287,7 +287,7 @@ export function ManageClassTeachersDialog({
                             );
                         })}
                          {filteredTeachers.length === 0 && searchTerm && (
-                             <p className="text-center text-muted-foreground py-4">Не знайдено викладачів за вашим запитом.</p>
+                             <p className="text-center text-muted-foreground py-4">No teachers found matching your search.</p>
                          )}
                         </div>
                     </ScrollArea>
@@ -295,25 +295,26 @@ export function ManageClassTeachersDialog({
 
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isUpdating}>
-                    Скасувати
+                    Cancel
                 </Button>
                 <Button type="button" onClick={handleSaveChanges} disabled={isUpdating || isLoadingTeachers || !isDbAvailable}>
                     {isUpdating ? (
                     <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                     </>
                     ) : (
-                    "Зберегти зміни"
+                    "Save Changes"
                     )}
                 </Button>
                 </DialogFooter>
             </div>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо керувати викладачами через проблеми з базою даних.
+                 Cannot manage teachers due to database issues.
              </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
+

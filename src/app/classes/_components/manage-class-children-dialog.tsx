@@ -89,8 +89,8 @@ export function ManageClassChildrenDialog({
         });
         setPotentialChildren(allPotentialChildren);
       } catch (error) {
-        console.error("Не вдалося завантажити список дітей:", error);
-        toast({ title: "Помилка", description: "Не вдалося завантажити список дітей.", variant: "destructive" });
+        console.error("Failed to load list of children:", error);
+        toast({ title: "Error", description: "Failed to load list of children.", variant: "destructive" });
       } finally {
         setIsLoadingChildren(false);
       }
@@ -112,8 +112,8 @@ export function ManageClassChildrenDialog({
            newSelectedRefs.set(child.id, child.clientId); // Store childId -> clientId mapping
        } else {
             toast({
-                title: "Досягнуто ліміту",
-                description: `Це заняття може вмістити лише ${capacity} ${capacity === 1 ? 'дитину' : 'дітей'}.`,
+                title: "Capacity Reached",
+                description: `This class can only accommodate ${capacity} ${capacity === 1 ? 'child' : 'children'}.`,
                 variant: "default",
             });
        }
@@ -127,7 +127,7 @@ export function ManageClassChildrenDialog({
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
-        toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+        toast({ title: "Error", description: "Database is unavailable.", variant: "destructive" });
         setIsUpdating(false);
         return;
      }
@@ -148,11 +148,11 @@ export function ManageClassChildrenDialog({
          console.log("Children refs updated successfully for class:", classId);
 
         onOpenChange(false);
-        toast({ title: "Список дітей оновлено", variant: "default" });
+        toast({ title: "Children List Updated", variant: "default" });
          window.location.reload(); // Simple refresh
      } catch (error) {
-        console.error("Не вдалося оновити список дітей:", error);
-        toast({ title: "Помилка", description: "Не вдалося зберегти зміни.", variant: "destructive" });
+        console.error("Failed to update children list:", error);
+        toast({ title: "Error", description: "Failed to save changes.", variant: "destructive" });
      } finally {
          setIsUpdating(false);
      }
@@ -163,9 +163,9 @@ export function ManageClassChildrenDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Керувати дітьми у занятті</DialogTitle>
+          <DialogTitle>Manage Children in Class</DialogTitle>
           <DialogDescription>
-             Додайте або видаліть дітей. Поточна кількість: {selectedChildrenRefs.size} / {capacity}.
+             Add or remove children. Current count: {selectedChildrenRefs.size} / {capacity}.
           </DialogDescription>
         </DialogHeader>
          {isDbAvailable ? (
@@ -173,7 +173,7 @@ export function ManageClassChildrenDialog({
                <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                     placeholder="Пошук за ім'ям дитини або батька..."
+                     placeholder="Search by child or parent name..."
                      value={searchTerm}
                      onChange={(e) => setSearchTerm(e.target.value)}
                      className="pl-10"
@@ -181,9 +181,9 @@ export function ManageClassChildrenDialog({
                </div>
 
                 {isLoadingChildren ? (
-                   <Loading message="Завантаження дітей..." />
+                   <Loading message="Loading children..." />
                 ) : potentialChildren.length === 0 ? (
-                     <p className="text-center text-muted-foreground py-4">Не знайдено дітей для додавання. Спочатку додайте клієнтів та їх дітей.</p>
+                     <p className="text-center text-muted-foreground py-4">No children found to add. Add clients and their children first.</p>
                  ) : (
                     <ScrollArea className="h-[40vh] border rounded-md p-2">
                         <div className="space-y-2">
@@ -202,14 +202,14 @@ export function ManageClassChildrenDialog({
                             >
                                 <div>
                                 <p className="font-medium">{child.firstName}</p>
-                                <p className="text-xs text-muted-foreground">Батько: {child.clientName}</p>
+                                <p className="text-xs text-muted-foreground">Parent: {child.clientName}</p>
                                 </div>
                                 <Button
                                 variant={isSelected ? "destructive" : "default"}
                                 size="sm"
                                 onClick={() => !isDisabled && handleToggleChild(child)}
                                 disabled={isDisabled || isUpdating}
-                                aria-label={isSelected ? `Видалити ${child.firstName}` : `Додати ${child.firstName}`}
+                                aria-label={isSelected ? `Remove ${child.firstName}` : `Add ${child.firstName}`}
                                 >
                                 {isSelected ? (
                                     <UserMinus className="h-4 w-4" />
@@ -221,7 +221,7 @@ export function ManageClassChildrenDialog({
                             );
                         })}
                          {filteredChildren.length === 0 && searchTerm && (
-                             <p className="text-center text-muted-foreground py-4">Не знайдено дітей за вашим запитом.</p>
+                             <p className="text-center text-muted-foreground py-4">No children found matching your search.</p>
                          )}
                         </div>
                     </ScrollArea>
@@ -229,22 +229,22 @@ export function ManageClassChildrenDialog({
 
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isUpdating}>
-                    Скасувати
+                    Cancel
                 </Button>
                 <Button type="button" onClick={handleSaveChanges} disabled={isUpdating || isLoadingChildren || !isDbAvailable}>
                     {isUpdating ? (
                     <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                     </>
                     ) : (
-                    "Зберегти зміни"
+                    "Save Changes"
                     )}
                 </Button>
                 </DialogFooter>
             </div>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо керувати дітьми через проблеми з базою даних.
+                 Cannot manage children due to database issues.
              </div>
         )}
       </DialogContent>

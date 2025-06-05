@@ -45,14 +45,10 @@ const globalFilterFn: FilterFn<Class> = (row, columnId, filterValue) => {
   return title.includes(value); // || scheduleMatch;
 };
 
-// Function to get the correct Ukrainian plural form for "заняття"
+// Function to get the correct English plural form for "class"
 function getClassPlural(count: number): string {
-  const num = Math.abs(count) % 100;
-  const num1 = num % 10;
-  if (num > 10 && num < 20) return "занять";
-  if (num1 > 1 && num1 < 5) return "заняття";
-  if (num1 === 1) return "заняття";
-  return "занять";
+  if (count === 1) return "class";
+  return "classes";
 }
 
 
@@ -88,7 +84,7 @@ export function ClassesDataTable({ columns, data }: ClassesDataTableProps) {
          <div className="relative flex-1">
              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтрувати за назвою..." // Updated placeholder
+              placeholder="Filter by name..." // Updated placeholder
               value={globalFilter ?? ""}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10 max-w-sm"
@@ -137,7 +133,7 @@ export function ClassesDataTable({ columns, data }: ClassesDataTableProps) {
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  Немає результатів.
+                  No results.
                 </TableCell>
               </TableRow>
             )}
@@ -146,7 +142,7 @@ export function ClassesDataTable({ columns, data }: ClassesDataTableProps) {
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {totalClasses} {getClassPlural(totalClasses)}.
+            Total {totalClasses} {getClassPlural(totalClasses)}.
         </div>
         <div className="space-x-2">
           <Button
@@ -155,7 +151,7 @@ export function ClassesDataTable({ columns, data }: ClassesDataTableProps) {
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Попередня
+            Previous
           </Button>
           <Button
             variant="outline"
@@ -163,10 +159,11 @@ export function ClassesDataTable({ columns, data }: ClassesDataTableProps) {
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Наступна
+            Next
           </Button>
         </div>
       </div>
     </div>
   );
 }
+

@@ -43,8 +43,8 @@ export function DeleteClassDialog({
      if (!db) {
         console.error("Firestore DB instance is not available.");
         toast({
-            title: "Помилка",
-            description: "Не вдалося підключитися до бази даних. Видалення неможливе.",
+            title: "Error",
+            description: "Could not connect to the database. Deletion failed.",
             variant: "destructive",
         });
          setIsDeleting(false);
@@ -58,16 +58,16 @@ export function DeleteClassDialog({
 
       onOpenChange(false); // Close dialog on success
       toast({
-        title: "Заняття видалено",
-        description: `Заняття "${className}" успішно видалено.`,
+        title: "Class Deleted",
+        description: `Class "${className}" successfully deleted.`,
          variant: "default",
       });
        window.location.reload(); // Simple refresh for now
     } catch (error) {
-      console.error("Не вдалося видалити заняття:", error);
+      console.error("Failed to delete class:", error);
       toast({
-        title: "Помилка",
-        description: "Не вдалося видалити заняття. Будь ласка, спробуйте ще раз.",
+        title: "Error",
+        description: "Failed to delete class. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -79,20 +79,20 @@ export function DeleteClassDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить запис заняття{" "}
-                 <strong>{className}</strong> та всі пов'язані з ним дані (розклад, список дітей) з наших серверів.
+                 This action cannot be undone. This will permanently delete the class record for{" "}
+                 <strong>{className}</strong> and all associated data (schedule, list of children) from our servers.
                </>
              ) : (
-               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+               <span className="text-destructive">Database is unavailable. Deletion is not possible.</span>
              )}
            </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting || !isDbAvailable}
@@ -100,11 +100,11 @@ export function DeleteClassDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити заняття
+                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete class
               </>
             )}
           </AlertDialogAction>
@@ -113,3 +113,4 @@ export function DeleteClassDialog({
     </AlertDialog>
   );
 }
+

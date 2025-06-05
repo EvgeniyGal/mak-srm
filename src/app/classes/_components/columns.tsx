@@ -45,7 +45,7 @@ const ScheduleCell = ({ row }: { row: { original: Class } }) => {
             </Badge>
           ))
         ) : (
-          <span className="text-xs text-muted-foreground italic">Немає розкладу</span>
+          <span className="text-xs text-muted-foreground italic">No schedule</span>
         )}
       </div>
     </TooltipProvider>
@@ -88,13 +88,13 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
         if (child) {
           details.push({ name: child.firstName, id: child.id });
         } else {
-          details.push({ name: 'Невідомо', id: ref.childId }); // Handle case where child not found
+          details.push({ name: 'Unknown', id: ref.childId }); // Handle case where child not found
         }
       }
       setChildrenDetails(details);
     } catch (err) {
       console.error("Error fetching children details:", err);
-      setError("Помилка завантаження дітей");
+      setError("Error loading children");
     } finally {
       setIsLoading(false);
     }
@@ -116,7 +116,7 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
              {childrenDetails.map(c => c.name).join(', ')}
            </div>
         ) : (
-          <span className="text-xs text-muted-foreground italic">Немає дітей</span>
+          <span className="text-xs text-muted-foreground italic">No children</span>
         )}
 
         <Tooltip>
@@ -128,11 +128,11 @@ const ClassChildrenCell = ({ row }: { row: { original: Class } }) => {
               onClick={() => setIsManageChildrenOpen(true)}
             >
               <UserPlus className="mr-1.5 h-3 w-3" />
-              Керувати дітьми
+              Manage Children
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Додати або видалити дітей для {classItem.title} (Місткість: {classItem.capacity})</p>
+            <p>Add or remove children for {classItem.title} (Capacity: {classItem.capacity})</p>
           </TooltipContent>
         </Tooltip>
 
@@ -178,13 +178,13 @@ const ClassTeachersCell = ({ row }: { row: { original: Class } }) => {
                     const teacherData = teacherDoc.data() as Teacher;
                     details.push({ name: `${teacherData.firstName} ${teacherData.lastName}`, id: teacherDoc.id });
                 } else {
-                    details.push({ name: 'Невідомо', id: teacherRefs[index].teacherId }); // Handle case where teacher not found
+                    details.push({ name: 'Unknown', id: teacherRefs[index].teacherId }); // Handle case where teacher not found
                 }
             });
             setTeacherDetails(details);
         } catch (err) {
             console.error("Error fetching teacher details:", err);
-            setError("Помилка завантаження викладачів");
+            setError("Error loading teachers");
         } finally {
             setIsLoading(false);
         }
@@ -206,7 +206,7 @@ const ClassTeachersCell = ({ row }: { row: { original: Class } }) => {
                     {teacherDetails.map(t => t.name).join(', ')}
                 </div>
             ) : (
-                <span className="text-xs text-muted-foreground italic">Немає викладачів</span>
+                <span className="text-xs text-muted-foreground italic">No teachers</span>
             )}
 
             <Tooltip>
@@ -218,11 +218,11 @@ const ClassTeachersCell = ({ row }: { row: { original: Class } }) => {
                 onClick={() => setIsManageTeachersOpen(true)}
                 >
                 <BookUser className="mr-1.5 h-3 w-3" />
-                Керувати викладачами
+                Manage Teachers
                 </Button>
             </TooltipTrigger>
             <TooltipContent>
-                <p>Призначити або видалити викладачів для {classItem.title}</p>
+                <p>Assign or remove teachers for {classItem.title}</p>
             </TooltipContent>
             </Tooltip>
 
@@ -248,7 +248,7 @@ export const columns: ColumnDef<Class>[] = [
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Назва
+        Name
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
@@ -261,7 +261,7 @@ export const columns: ColumnDef<Class>[] = [
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-            Місткість
+            Capacity
             <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
     ),
@@ -271,30 +271,31 @@ export const columns: ColumnDef<Class>[] = [
   },
    {
     accessorKey: "latency", // Duration
-    header: "Тривалість",
+    header: "Duration",
      cell: ({ row }) => <div className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="h-3.5 w-3.5" />{row.getValue("latency")}</div>,
      enableSorting: false,
   },
   {
     accessorKey: "schedule",
-    header: "Розклад",
+    header: "Schedule",
     cell: ScheduleCell,
     enableSorting: false,
   },
    {
     accessorKey: "teachers", // Display fetched teacher names
-    header: "Викладачі",
+    header: "Teachers",
     cell: ClassTeachersCell, // Use cell component that fetches details
     enableSorting: false,
   },
   {
     accessorKey: "children", // Display fetched children names
-    header: "Діти",
+    header: "Children",
     cell: ClassChildrenCell, // Use cell component that fetches details
     enableSorting: false,
   },
   {
     id: "actions",
+    header: "Actions",
     cell: function Cell({ row }) {
       const classItem = row.original;
       const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -309,22 +310,22 @@ export const columns: ColumnDef<Class>[] = [
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Відкрити меню</span>
+                <span className="sr-only">Open menu</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Дії</DropdownMenuLabel>
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
-                Редагувати
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setIsDeleteDialogOpen(true)}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Видалити
+                Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

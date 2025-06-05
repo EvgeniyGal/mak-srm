@@ -39,7 +39,7 @@ type AddClassFormInput = ClassInput;
 // Use the main classSchema for validation, ensuring schedule matches the expected format
 const addClassFormSchema = classSchema;
 
-const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+const daysOfWeek = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function AddClassDialog() {
   const [isOpen, setIsOpen] = useState(false);
@@ -51,7 +51,7 @@ export function AddClassDialog() {
     defaultValues: {
       title: "",
       capacity: 1, // Default capacity
-      latency: "", // e.g., "45 хвилин"
+      latency: "", // e.g., "45 minutes"
       // Start with one empty schedule entry, ensure it has a temporary ID for the key prop
       schedule: [{ id: `temp-${Date.now()}`, day: "", time: "" }],
       children: [], // Initialize children as empty array
@@ -72,8 +72,8 @@ export function AddClassDialog() {
      if (!db) {
         console.error("Firestore DB instance is not available.");
         toast({
-            title: "Помилка",
-            description: "Не вдалося підключитися до бази даних.",
+            title: "Error",
+            description: "Could not connect to the database.",
             variant: "destructive",
         });
         return;
@@ -100,18 +100,18 @@ export function AddClassDialog() {
         form.reset();
         setIsOpen(false);
         toast({
-           title: "Заняття додано",
-           description: `"${values.title}" успішно додано.`,
+           title: "Class Added",
+           description: `"${values.title}" successfully added.`,
            variant: "default",
         });
         window.location.reload(); // Simple refresh
      } catch (error) {
-        console.error("Не вдалося додати заняття:", error);
+        console.error("Failed to add class:", error);
         const zodError = error instanceof z.ZodError ? error.errors : null;
         console.error("Validation errors:", zodError);
         toast({
-           title: "Помилка валідації або збереження",
-           description: `Не вдалося додати заняття. Перевірте дані та спробуйте ще раз. ${zodError ? JSON.stringify(zodError) : ''}`,
+           title: "Validation or Save Error",
+           description: `Failed to add class. Check data and try again. ${zodError ? JSON.stringify(zodError) : ''}`,
            variant: "destructive",
         });
      }
@@ -122,16 +122,16 @@ export function AddClassDialog() {
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button disabled={!isDbAvailable}>
-          <PlusCircle className="mr-2 h-4 w-4" /> Додати заняття
+          <PlusCircle className="mr-2 h-4 w-4" /> Add Class
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md"> {/* Use sm:max-w-md or sm:max-w-lg */}
         <DialogHeader>
-          <DialogTitle>Додати нове заняття</DialogTitle>
+          <DialogTitle>Add New Class</DialogTitle>
           <DialogDescription>
             {isDbAvailable
-              ? 'Заповніть дані нового заняття.'
-              : 'База даних недоступна.'}
+              ? 'Fill in the new class details.'
+              : 'Database is unavailable.'}
           </DialogDescription>
         </DialogHeader>
         {isDbAvailable ? (
@@ -144,9 +144,9 @@ export function AddClassDialog() {
                   name="title"
                   render={({ field }) => (
                       <FormItem>
-                      <FormLabel>Назва заняття</FormLabel>
+                      <FormLabel>Class Name</FormLabel>
                       <FormControl>
-                          <Input placeholder="Англійська для малюків" {...field} />
+                          <Input placeholder="English for Kids" {...field} />
                       </FormControl>
                       <FormMessage />
                       </FormItem>
@@ -157,7 +157,7 @@ export function AddClassDialog() {
                   name="capacity"
                   render={({ field }) => (
                       <FormItem>
-                      <FormLabel>Місткість (макс. дітей)</FormLabel>
+                      <FormLabel>Capacity (max children)</FormLabel>
                       <FormControl>
                           <Input type="number" min="1" placeholder="10" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10) || 1)} />
                       </FormControl>
@@ -170,9 +170,9 @@ export function AddClassDialog() {
                   name="latency"
                   render={({ field }) => (
                       <FormItem>
-                      <FormLabel>Тривалість (наприклад, "45 хвилин")</FormLabel>
+                      <FormLabel>Duration (e.g., "45 minutes")</FormLabel>
                       <FormControl>
-                          <Input placeholder="45 хвилин" {...field} />
+                          <Input placeholder="45 minutes" {...field} />
                       </FormControl>
                       <FormMessage />
                       </FormItem>
@@ -181,7 +181,7 @@ export function AddClassDialog() {
 
                  {/* Schedule Field Array */}
                  <div className="space-y-3">
-                    <FormLabel>Розклад</FormLabel>
+                    <FormLabel>Schedule</FormLabel>
                     {scheduleFields.map((field, index) => (
                       <div key={field.id} className="flex items-end gap-2 p-3 border rounded-md relative">
                          <FormField
@@ -189,11 +189,11 @@ export function AddClassDialog() {
                            name={`schedule.${index}.day`}
                            render={({ field }) => (
                              <FormItem className="flex-1">
-                               <FormLabel className="text-xs">День</FormLabel>
+                               <FormLabel className="text-xs">Day</FormLabel>
                                <Select onValueChange={field.onChange} defaultValue={field.value}>
                                  <FormControl>
                                    <SelectTrigger>
-                                     <SelectValue placeholder="Оберіть день" />
+                                     <SelectValue placeholder="Select day" />
                                    </SelectTrigger>
                                  </FormControl>
                                  <SelectContent>
@@ -211,7 +211,7 @@ export function AddClassDialog() {
                           name={`schedule.${index}.time`}
                           render={({ field }) => (
                             <FormItem className="flex-1">
-                              <FormLabel className="text-xs">Час (HH:MM)</FormLabel>
+                              <FormLabel className="text-xs">Time (HH:MM)</FormLabel>
                               <FormControl>
                                 <Input
                                   type="time" // Use native HTML5 time input for 24h format
@@ -234,7 +234,7 @@ export function AddClassDialog() {
                            className="absolute top-1 right-1 h-6 w-6 text-muted-foreground hover:text-destructive"
                          >
                             <Trash2 className="h-4 w-4" />
-                            <span className="sr-only">Видалити час</span>
+                            <span className="sr-only">Remove time</span>
                          </Button>
                       </div>
                     ))}
@@ -247,7 +247,7 @@ export function AddClassDialog() {
                       className="mt-2 w-full"
                     >
                       <CalendarPlus className="mr-2 h-4 w-4" />
-                      Додати час до розкладу
+                      Add Time to Schedule
                     </Button>
                     {/* Display root error for min length or other array-level errors */}
                      <FormMessage>{form.formState.errors.schedule?.root?.message || form.formState.errors.schedule?.message}</FormMessage>
@@ -256,15 +256,15 @@ export function AddClassDialog() {
                  {/* Footer should be outside the scrollable div, but inside the form */}
                 <DialogFooter className="mt-4 pt-4 border-t"> {/* Remove sticky, negative margins, adjust padding */}
                   <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                      Скасувати
+                      Cancel
                   </Button>
                   <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
                       {isSubmitting ? (
                       <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                       </>
                       ) : (
-                      "Зберегти заняття"
+                      "Save Class"
                       )}
                   </Button>
                 </DialogFooter>
@@ -273,10 +273,11 @@ export function AddClassDialog() {
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо додати заняття через проблеми з базою даних.
+                 Cannot add class due to database issues.
              </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
+
