@@ -42,7 +42,7 @@ export function DeleteTeacherDialog({
 
      if (!db) {
         console.error("Firestore DB instance is not available.");
-        toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+        toast({ title: "Error", description: "Database unavailable.", variant: "destructive" });
          setIsDeleting(false);
         return;
      }
@@ -53,11 +53,11 @@ export function DeleteTeacherDialog({
        console.log("Teacher deleted successfully");
 
       onOpenChange(false);
-      toast({ title: "Викладача видалено", description: `${teacherName} успішно видалено.`, variant: "default" });
+      toast({ title: "Teacher Deleted", description: `${teacherName} successfully deleted.`, variant: "default" });
        window.location.reload(); // Simple refresh
     } catch (error) {
-      console.error("Не вдалося видалити викладача:", error);
-      toast({ title: "Помилка", description: "Не вдалося видалити викладача.", variant: "destructive" });
+      console.error("Failed to delete teacher:", error);
+      toast({ title: "Error", description: "Failed to delete teacher.", variant: "destructive" });
     } finally {
       setIsDeleting(false);
     }
@@ -67,20 +67,20 @@ export function DeleteTeacherDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить запис викладача{" "}
-                 <strong>{teacherName}</strong> з наших серверів.
+                 This action cannot be undone. This will permanently delete the teacher record for{" "}
+                 <strong>{teacherName}</strong> from our servers.
                </>
              ) : (
-               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+               <span className="text-destructive">Database is unavailable. Deletion is not possible.</span>
              )}
            </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting || !isDbAvailable}
@@ -88,11 +88,11 @@ export function DeleteTeacherDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити викладача
+                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete teacher
               </>
             )}
           </AlertDialogAction>

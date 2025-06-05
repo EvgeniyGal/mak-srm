@@ -61,13 +61,13 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
                 details.push({ title: classData.title, id: classDoc.id });
             } else {
                 // If classDoc doesn't exist, still use the valid ID from originalRef
-                details.push({ title: 'Невідомо', id: originalRef.classId }); // Handle case where class not found
+                details.push({ title: 'Unknown', id: originalRef.classId }); // Handle case where class not found
             }
       });
       setClassDetails(details);
     } catch (err) {
       console.error("Error fetching assigned class details:", err);
-      setError("Помилка завантаження занять");
+      setError("Error loading classes");
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +91,7 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
             </Badge>
           ))
         ) : (
-          <span className="text-xs text-muted-foreground italic">Немає призначених занять</span>
+          <span className="text-xs text-muted-foreground italic">No assigned classes</span>
         )}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -102,11 +102,11 @@ const AssignedClassesCell = ({ row }: { row: { original: Teacher } }) => {
               onClick={() => setIsManageClassesOpen(true)}
             >
               <BookCheck className="mr-1.5 h-3 w-3" />
-              Керувати заняттями
+              Manage Classes
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Призначити або видалити заняття для {teacher.firstName} {teacher.lastName}</p>
+            <p>Assign or remove classes for {teacher.firstName} {teacher.lastName}</p>
           </TooltipContent>
         </Tooltip>
 
@@ -133,7 +133,7 @@ export const columns: ColumnDef<Teacher>[] = [
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Ім'я
+        First Name
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
@@ -146,7 +146,7 @@ export const columns: ColumnDef<Teacher>[] = [
         variant="ghost"
         onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
       >
-        Прізвище
+        Last Name
         <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
@@ -154,7 +154,7 @@ export const columns: ColumnDef<Teacher>[] = [
   },
   {
     accessorKey: "phone",
-    header: "Телефон",
+    header: "Phone",
      cell: ({ row }) => <div className="">{row.getValue("phone") || 'N/A'}</div>,
      enableSorting: false,
   },
@@ -166,7 +166,7 @@ export const columns: ColumnDef<Teacher>[] = [
   },
   {
     accessorKey: "assignedClasses", // Access the array of reference objects
-    header: "Призначені заняття",
+    header: "Assigned Classes",
     cell: AssignedClassesCell, // Use the cell component that fetches details
     enableSorting: false,
   },
@@ -182,22 +182,22 @@ export const columns: ColumnDef<Teacher>[] = [
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Відкрити меню</span>
+                <span className="sr-only">Open menu</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Дії</DropdownMenuLabel>
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
-                Редагувати
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setIsDeleteDialogOpen(true)}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Видалити
+                Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

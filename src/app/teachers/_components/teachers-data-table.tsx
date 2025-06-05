@@ -40,22 +40,14 @@ const globalFilterFn: FilterFn<Teacher> = (row, columnId, filterValue) => {
   const lastName = row.original.lastName?.toLowerCase() || '';
   const email = row.original.email?.toLowerCase() || '';
   const phone = row.original.phone?.toLowerCase() || '';
-  // Removed filtering by assigned class title as it's not directly available
-  // const assignedClassesMatch = row.original.assignedClasses.some(
-  //   c => c.title.toLowerCase().includes(value) // c.title does not exist here anymore
-  // );
 
-  return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value); // Removed || assignedClassesMatch
+  return firstName.includes(value) || lastName.includes(value) || email.includes(value) || phone.includes(value);
 };
 
-// Function to get the correct Ukrainian plural form for "викладач"
+// Function to get the correct English plural form for "teacher"
 function getTeacherPlural(count: number): string {
-  const num = Math.abs(count) % 100;
-  const num1 = num % 10;
-  if (num > 10 && num < 20) return "викладачів";
-  if (num1 > 1 && num1 < 5) return "викладачі";
-  if (num1 === 1) return "викладач";
-  return "викладачів";
+  if (count === 1) return "teacher";
+  return "teachers";
 }
 
 
@@ -91,7 +83,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
          <div className="relative flex-1">
              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтрувати за ім'ям, email, телефоном..." // Updated placeholder
+              placeholder="Filter by name, email, phone..."
               value={globalFilter ?? ""}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10 max-w-sm"
@@ -140,7 +132,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  Немає результатів.
+                  No results.
                 </TableCell>
               </TableRow>
             )}
@@ -149,7 +141,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Загалом {totalTeachers} {getTeacherPlural(totalTeachers)}.
+            Total {totalTeachers} {getTeacherPlural(totalTeachers)}.
         </div>
         <div className="space-x-2">
           <Button
@@ -158,7 +150,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Попередня
+            Previous
           </Button>
           <Button
             variant="outline"
@@ -166,7 +158,7 @@ export function TeachersDataTable({ columns, data }: TeachersDataTableProps) {
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Наступна
+            Next
           </Button>
         </div>
       </div>

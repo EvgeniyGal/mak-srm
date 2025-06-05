@@ -79,7 +79,7 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
 
       if (!db) {
         console.error("Firestore DB instance is not available.");
-        toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+        toast({ title: "Error", description: "Database unavailable.", variant: "destructive" });
         return;
      }
 
@@ -92,11 +92,11 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
          console.log("Teacher updated successfully");
 
         onOpenChange(false);
-        toast({ title: "Викладача оновлено", description: `${values.firstName} ${values.lastName} успішно оновлено.`, variant: "default" });
+        toast({ title: "Teacher Updated", description: `${values.firstName} ${values.lastName} successfully updated.`, variant: "default" });
         window.location.reload(); // Simple refresh
      } catch (error) {
-        console.error("Не вдалося оновити викладача:", error);
-        toast({ title: "Помилка", description: "Не вдалося оновити викладача.", variant: "destructive" });
+        console.error("Failed to update teacher:", error);
+        toast({ title: "Error", description: "Failed to update teacher.", variant: "destructive" });
      }
   }
 
@@ -105,11 +105,11 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Редагувати викладача</DialogTitle>
+          <DialogTitle>Edit Teacher</DialogTitle>
            <DialogDescription>
             {isDbAvailable
-                ? `Оновіть дані для ${teacher.firstName} ${teacher.lastName}. Призначені заняття керуються окремо.`
-                : 'База даних недоступна.'}
+                ? `Update details for ${teacher.firstName} ${teacher.lastName}. Assigned classes are managed separately.`
+                : 'Database is unavailable.'}
           </DialogDescription>
         </DialogHeader>
          {isDbAvailable ? (
@@ -120,9 +120,9 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                 name="firstName"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Ім'я</FormLabel>
+                    <FormLabel>First Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Анна" {...field} />
+                        <Input placeholder="Anna" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -133,9 +133,9 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                 name="lastName"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Прізвище</FormLabel>
+                    <FormLabel>Last Name</FormLabel>
                     <FormControl>
-                        <Input placeholder="Коваленко" {...field} />
+                        <Input placeholder="Kovalenko" {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -146,7 +146,7 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                 name="phone"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Телефон (необов'язково)</FormLabel>
+                    <FormLabel>Phone (optional)</FormLabel>
                     <FormControl>
                        {/* Updated placeholder */}
                         <Input type="tel" placeholder="+380XXXXXXXXX" {...field} />
@@ -160,7 +160,7 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                 name="email"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Email (необов'язково)</FormLabel>
+                    <FormLabel>Email (optional)</FormLabel>
                     <FormControl>
                         <Input type="email" placeholder="anna.kovalenko@example.com" {...field} />
                     </FormControl>
@@ -171,15 +171,15 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
                 {/* Assigned classes managed separately */}
                 <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-                    Скасувати
+                    Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting || !isDbAvailable}>
                     {isSubmitting ? (
                     <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Збереження...
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                     </>
                     ) : (
-                    "Зберегти зміни"
+                    "Save Changes"
                     )}
                 </Button>
                 </DialogFooter>
@@ -187,11 +187,10 @@ export function EditTeacherDialog({ teacher, isOpen, onOpenChange }: EditTeacher
             </Form>
         ) : (
              <div className="py-4 text-center text-muted-foreground">
-                 Неможливо редагувати викладача через проблеми з базою даних.
+                 Cannot edit teacher due to database issues.
              </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
-
