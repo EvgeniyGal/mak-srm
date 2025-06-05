@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, BookOpen, BookUser, UserCheck, CreditCard } from 'lucide-react'; // Import CreditCard icon
+import { Home, Users, BookOpen, BookUser, UserCheck, CreditCard } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -17,7 +17,7 @@ export function ClientSidebarMenu() {
   const menuItems = [
     { href: '/', label: 'Інформаційна панель', icon: Home, tooltip: 'Інформаційна панель' },
     { href: '/clients', label: 'Клієнти', icon: Users, tooltip: 'Клієнти' },
-    { href: '/classes', label: 'Заняття', icon: BookOpen, tooltip: 'Заняття' },
+    { href: '/classes', label: 'Classes', icon: BookOpen, tooltip: 'Classes' },
     { href: '/teachers', label: 'Викладачі', icon: BookUser, tooltip: 'Викладачі' },
     { href: '/attendance', label: 'Відвідуваність', icon: UserCheck, tooltip: 'Відвідуваність' },
     { href: '/payments', label: 'Платежі', icon: CreditCard, tooltip: 'Платежі' }, // Added Payments link
