@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
 import { Loading } from '@/components/ui/loading';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { LogIn, ShieldAlert, LogOut } from 'lucide-react';
+import { LogIn, ShieldAlert, LogOut, AlertCircle } from 'lucide-react'; // Added AlertCircle
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/lib/firebase/auth';
 
@@ -59,38 +59,49 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
         // (Handled by the conditional rendering below)
       }
     }
-  }, [isLoading, isAuthenticated, isApproved, isAuthPage, router]);
+  }, [isLoading, isAuthenticated, isApproved, isAuthPage, router, pathname]); // Added pathname
 
   // --- Render Loading State ---
   if (isLoading) {
-    return <Loading message="Перевірка статусу..." />;
+    return <Loading message="Checking status..." />; // Translated
   }
 
   // --- Render Auth Pages (Login/Signup) ---
   if (isAuthPage) {
     // If already authenticated, redirect handled by useEffect, show loading briefly
-    if (isAuthenticated) return <Loading message="Перенаправлення..."/>;
+    if (isAuthenticated) return <Loading message="Redirecting..."/>; // Translated
     // Otherwise, render the login/signup page content
     return <>{children}</>;
   }
 
   // --- Render Pending/Rejected State ---
   if (isAuthenticated && !isApproved) {
+     let title = 'Account Pending Approval'; // Translated
+     let description = 'Your account is awaiting administrator approval. Please wait or contact administration.'; // Translated
+     let variant: "default" | "destructive" = "default";
+
+     if (userProfile === null) { // Profile couldn't be fetched
+        title = 'Profile Access Issue'; // Translated
+        description = 'Could not retrieve your user profile to verify approval status. This might be due to network issues or data access permissions. Please try again later or contact support.'; // Translated
+        variant = "destructive";
+     } else if (userProfile.status === 'rejected') {
+        title = 'Access Denied'; // Translated
+        description = 'Your access request has been denied by the administrator.'; // Translated
+        variant = "destructive";
+     }
+
+
      return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-        <Alert variant={userProfile?.status === 'rejected' ? 'destructive' : 'default'} className="max-w-md text-center">
-          <ShieldAlert className="h-5 w-5" />
-          <AlertTitle>
-            {userProfile?.status === 'rejected' ? 'Доступ відхилено' : 'Обліковий запис очікує підтвердження'}
-          </AlertTitle>
+        <Alert variant={variant} className="max-w-md text-center">
+          {variant === 'destructive' ? <AlertCircle className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
+          <AlertTitle>{title}</AlertTitle>
           <AlertDescription className="mt-2">
-            {userProfile?.status === 'rejected'
-              ? 'Ваш запит на доступ було відхилено адміністратором.'
-              : 'Ваш обліковий запис очікує на схвалення адміністратором. Будь ласка, зачекайте або зв\'яжіться з адміністрацією.'}
+            {description}
           </AlertDescription>
            <Button onClick={handleSignOut} variant="outline" size="sm" className="mt-4">
                <LogOut className="mr-2 h-4 w-4" />
-               Вийти
+               Sign Out {/* Translated */}
            </Button>
         </Alert>
       </div>
@@ -104,12 +115,12 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
            <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
                <Alert className="max-w-md text-center">
                     <LogIn className="h-5 w-5" />
-                   <AlertTitle>Потрібна автентифікація</AlertTitle>
+                   <AlertTitle>Authentication Required</AlertTitle> {/* Translated */}
                    <AlertDescription className="mt-2">
-                       Будь ласка, увійдіть, щоб отримати доступ до цієї сторінки.
+                       Please log in to access this page. {/* Translated */}
                    </AlertDescription>
                    <Button asChild size="sm" className="mt-4">
-                       <Link href="/login">Перейти до входу</Link>
+                       <Link href="/login">Go to Login</Link> {/* Translated */}
                    </Button>
                </Alert>
            </div>
@@ -124,7 +135,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
                <Sidebar>
                    <SidebarHeader className="p-4 flex items-center gap-2">
                        <Club className="h-6 w-6 text-primary" />
-                       <h2 className="text-xl font-semibold text-primary">МАК клуб</h2>
+                       <h2 className="text-xl font-semibold text-primary">MAK Club</h2> {/* App Name */}
                    </SidebarHeader>
                    <SidebarContent>
                        <ClientSidebarMenu />
@@ -133,7 +144,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
                    <div className="p-2 mt-auto border-t border-sidebar-border">
                      <Button onClick={handleSignOut} variant="ghost" size="sm" className="w-full justify-start">
                          <LogOut className="mr-2 h-4 w-4" />
-                         Вийти ({userProfile?.email?.split('@')[0] || 'User'})
+                         Sign Out ({userProfile?.email?.split('@')[0] || 'User'}) {/* Translated */}
                      </Button>
                    </div>
                </Sidebar>
@@ -151,5 +162,5 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
    }
 
    // Fallback (should not be reached if logic is correct)
-   return <Loading message="Завантаження..." />;
+   return <Loading message="Loading..." />; // Translated
 }
