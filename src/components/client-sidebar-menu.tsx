@@ -1,3 +1,4 @@
+
 // src/components/client-sidebar-menu.tsx
 'use client';
 
@@ -30,14 +31,12 @@ export function ClientSidebarMenu() {
 
         return (
           <SidebarMenuItem key={item.href}>
-            <Link href={item.href} passHref legacyBehavior>
-              <SidebarMenuButton asChild tooltip={item.tooltip} isActive={isActive}>
-                 <a> {/* Use anchor tag inside Link for proper styling/accessibility with asChild */}
-                    <Icon /> {/* Render the icon component */}
-                    <span>{item.label}</span>
-                 </a>
-              </SidebarMenuButton>
-            </Link>
+            <SidebarMenuButton asChild tooltip={item.tooltip} isActive={isActive}>
+              <Link href={item.href}>
+                <Icon /> {/* Render the icon component */}
+                <span>{item.label}</span>
+              </Link>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         );
       })}
