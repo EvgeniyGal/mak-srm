@@ -8,7 +8,7 @@ import { Loading } from "@/components/ui/loading";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { Client, Child } from "./clients/types"; // Import client/child types
 import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Import English locale for date-fns
 import type { PaymentRecord, PaymentRecordWithDetails } from "./payments/types"; // Import payment types
 import type { AttendanceRecord, AttendanceRecordWithDetails } from "./attendance/types"; // Import attendance types
 import type { Class } from "./classes/types"; // Import class type
@@ -60,7 +60,7 @@ async function fetchDocsByIds<T extends { id: string }>(collectionName: string, 
 async function getDashboardData(): Promise<{ data: DashboardData | null, error: string | null }> {
   if (!db) {
     console.error("Firestore database instance is not available in getDashboardData.");
-    return { data: null, error: "Не вдалося підключитися до бази даних." };
+    return { data: null, error: "Could not connect to the database." };
   }
 
   try {
@@ -119,7 +119,7 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
         const client = attendanceClientsMap.get(record.clientId);
         const classInfo = classesMap.get(record.classId);
         const child = client?.children?.find(c => c.id === record.childId);
-        const className = classInfo?.title || 'Невідоме заняття';
+        const className = classInfo?.title || 'Unknown Class';
 
         let dateString = record.date;
         if (record.date instanceof Timestamp) { dateString = format(record.date.toDate(), 'yyyy-MM-dd'); }
@@ -137,9 +137,9 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
             classId: record.classId,
             className: className,
             childId: record.childId,
-            childName: child?.firstName || 'Невідома дитина',
-            clientFirstName: client?.firstName || 'Невідомий',
-            clientLastName: client?.lastName || 'Клієнт',
+            childName: child?.firstName || 'Unknown Child',
+            clientFirstName: client?.firstName || 'Unknown',
+            clientLastName: client?.lastName || 'Client',
             clientId: record.clientId,
             // Convert recordedAt timestamp if it exists
             recordedAt: record.recordedAt instanceof Timestamp ? record.recordedAt.toDate().toISOString() : undefined,
@@ -163,30 +163,26 @@ async function getDashboardData(): Promise<{ data: DashboardData | null, error: 
     console.error("Error fetching dashboard data:", error);
     // More specific error messages
      if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
-            return { data: null, error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
+            return { data: null, error: "Access denied. Check Firestore security rules or your account status." };
      }
      if (error.code === 'unauthenticated') {
-          return { data: null, error: "Помилка автентифікації. Необхідно ввійти в систему." };
+          return { data: null, error: "Authentication error. You need to be logged in." };
      }
      // Updated error message to reflect the correct required index (date ASC, recordedAt ASC)
      if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
          if (error.message.includes('attendance') && error.message.includes('recordedAt') && error.message.includes('date')) {
-              return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для запиту відвідуваності (по полях 'date' (зростання) та 'recordedAt' (зростання)). Будь ласка, створіть індекс у консолі Firebase." };
+              return { data: null, error: "Database error: missing required index for attendance query (on 'date' (asc) and 'recordedAt' (asc)). Please create the index in the Firebase console." };
          }
-         return { data: null, error: "Помилка бази даних: відсутній необхідний індекс для одного із запитів. Перевірте консоль Firebase." };
+         return { data: null, error: "Database error: missing required index for one of the queries. Check Firebase console." };
      }
-    return { data: null, error: "Не вдалося завантажити дані для інформаційної панелі." };
+    return { data: null, error: "Could not load data for the dashboard." };
   }
 }
 
-// Function to get correct Ukrainian plural for 'дитина'
+// Function to get correct English plural for 'child'
 function getChildPlural(count: number): string {
-    const num = Math.abs(count) % 100;
-    const num1 = num % 10;
-    if (num > 10 && num < 20) return "дітей";
-    if (num1 > 1 && num1 < 5) return "дитини";
-    if (num1 === 1) return "дитина";
-    return "дітей";
+    if (count === 1) return "child";
+    return "children";
 }
 
 
@@ -196,29 +192,29 @@ export default async function DashboardPage() {
   const { data, error } = await getDashboardData();
 
   const renderContent = () => {
-    if (!db) { return ( /* DB Error Alert */ <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Помилка конфігурації</AlertTitle><AlertDescription>Не вдалося підключитися до бази даних...</AlertDescription></Alert>); }
-    if (error) { return ( /* Fetch Error Alert */ <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Помилка завантаження даних</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>); }
-    if (!data) { return <Loading message="Завантаження даних панелі..." />; }
+    if (!db) { return ( <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Configuration Error</AlertTitle><AlertDescription>Could not connect to the database. Please check Firebase configuration.</AlertDescription></Alert>); }
+    if (error) { return ( <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Error Loading Data</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>); }
+    if (!data) { return <Loading message="Loading dashboard data..." />; }
 
      const { clientCount, childCount, todayPaymentsSum, todayAttendanceGrouped, todayTotalAttendanceCount } = data;
 
-     const formattedTodaySum = new Intl.NumberFormat("uk-UA", { style: "currency", currency: "UAH", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(todayPaymentsSum);
+     const formattedTodaySum = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(todayPaymentsSum); // Changed to en-US and USD
 
      return (
        <>
          {/* Top Stats Cards */}
          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Всього клієнтів</CardTitle> <Users className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{clientCount}</div> </CardContent> </Card>
-           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Всього дітей</CardTitle> <Baby className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{childCount}</div> </CardContent> </Card>
-           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Платежі за сьогодні</CardTitle> <CreditCard className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{formattedTodaySum}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Total Clients</CardTitle> <Users className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{clientCount}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Total Children</CardTitle> <Baby className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{childCount}</div> </CardContent> </Card>
+           <Card> <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"> <CardTitle className="text-sm font-medium">Payments Today</CardTitle> <CreditCard className="h-4 w-4 text-muted-foreground"/> </CardHeader> <CardContent> <div className="text-2xl font-bold">{formattedTodaySum}</div> </CardContent> </Card>
          </div>
 
          {/* Today's Attendance Accordion */}
          <Card className="mt-4">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                  <div className="flex-1">
-                     <CardTitle>Відвідуваність сьогодні</CardTitle>
-                     <p className="text-sm text-muted-foreground mt-1"> Загалом {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
+                     <CardTitle>Attendance Today</CardTitle>
+                     <p className="text-sm text-muted-foreground mt-1"> Total {todayTotalAttendanceCount} {getChildPlural(todayTotalAttendanceCount)} </p>
                  </div>
                 <UserCheck className="h-4 w-4 text-muted-foreground"/>
             </CardHeader>
@@ -251,7 +247,7 @@ export default async function DashboardPage() {
                     ))}
                  </Accordion>
                ) : (
-                   <p className="text-muted-foreground text-center py-4">Сьогодні ще ніхто не відмітився.</p>
+                   <p className="text-muted-foreground text-center py-4">No attendance recorded for today yet.</p>
                )}
             </CardContent>
          </Card>
@@ -261,8 +257,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-bold">Інформаційна панель</h1>
+      <h1 className="text-3xl font-bold">Dashboard</h1>
       {renderContent()}
     </div>
   );
 }
+
