@@ -4,41 +4,40 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Trash2 } from "lucide-react";
 import { format, parseISO } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 import { useState, useEffect } from 'react';
 
 import { Button } from "@/components/ui/button";
-import { PaymentRecordWithDetails } from "../types"; // Import the type with details
+import { PaymentRecordWithDetails } from "../types";
 import { DeletePaymentDialog } from "./delete-payment-dialog";
 
-// Client-side component to render the formatted amount safely
 function FormattedAmount({ amountValue }: { amountValue: number }) {
     const [formattedAmount, setFormattedAmount] = useState<string | null>(null);
 
     useEffect(() => {
-        const formatted = new Intl.NumberFormat("uk-UA", {
+        const formatted = new Intl.NumberFormat("en-US", { // Changed to en-US
             style: "currency",
-            currency: "UAH",
-            minimumFractionDigits: 0,
+            currency: "USD", // Changed to USD
+            minimumFractionDigits: 0, // Or 2 if you always want cents
             maximumFractionDigits: 2,
         }).format(amountValue);
         setFormattedAmount(formatted);
     }, [amountValue]);
 
     if (formattedAmount === null) {
-        return <div className="text-right font-medium pr-4 text-muted-foreground italic">...</div>;
+        return <div className="text-right font-medium pr-4 text-muted-foreground italic">Loading...</div>; // Translated
     }
 
     return <div className="text-right font-medium pr-4">{formattedAmount}</div>;
 }
 
 
-export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type with details
+export const columns: ColumnDef<PaymentRecordWithDetails>[] = [
   {
     accessorKey: "paymentDate",
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-        Дата платежу <ArrowUpDown className="ml-2 h-4 w-4" />
+        Payment Date <ArrowUpDown className="ml-2 h-4 w-4" /> {/* Translated */}
       </Button>
     ),
     cell: ({ row }) => {
@@ -46,20 +45,20 @@ export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type 
         if (typeof dateString !== 'string') return null;
         try {
             const date = parseISO(dateString + 'T00:00:00Z');
-            return <div className="pl-4">{format(date, "PPP", { locale: uk })}</div>;
+            return <div className="pl-4">{format(date, "PPP", { locale: enUS })}</div>; // locale
         } catch (e) {
             console.error("Error parsing payment date:", dateString, e);
-            return <div className="pl-4 text-destructive">Невірна дата</div>;
+            return <div className="pl-4 text-destructive">Invalid date</div>; // Translated
         }
     },
     sortingFn: 'datetime',
     filterFn: 'equalsString',
   },
   {
-    accessorKey: "childName", // Use fetched childName
+    accessorKey: "childName",
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-        Дитина / Батько <ArrowUpDown className="ml-2 h-4 w-4" />
+        Child / Parent <ArrowUpDown className="ml-2 h-4 w-4" /> {/* Translated */}
       </Button>
     ),
     cell: ({ row }) => (
@@ -72,16 +71,16 @@ export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type 
     ),
   },
   {
-    accessorKey: "className", // Use fetched className
+    accessorKey: "className",
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-        Заняття <ArrowUpDown className="ml-2 h-4 w-4" />
+        Class <ArrowUpDown className="ml-2 h-4 w-4" /> {/* Translated */}
       </Button>
     ),
      cell: ({ row }) => <div className="pl-4">{row.getValue("className")}</div>,
   },
    {
-    accessorKey: "classId", // Still needed for filtering
+    accessorKey: "classId",
     header: undefined,
     cell: undefined,
     enableHiding: true,
@@ -92,7 +91,7 @@ export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type 
     accessorKey: "amount",
     header: ({ column }) => (
         <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="justify-end w-full">
-            Сума, грн. <ArrowUpDown className="ml-2 h-4 w-4" />
+            Amount, $ <ArrowUpDown className="ml-2 h-4 w-4" /> {/* Translated & currency */}
         </Button>
     ),
      cell: ({ row }) => {
@@ -104,7 +103,7 @@ export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type 
   {
     id: "actions",
     cell: function Cell({ row }) {
-      const record = row.original; // This is now PaymentRecordWithDetails
+      const record = row.original;
       const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
       return (
@@ -113,14 +112,14 @@ export const columns: ColumnDef<PaymentRecordWithDetails>[] = [ // Use the type 
             variant="ghost" size="icon"
             className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
             onClick={() => setIsDeleteDialogOpen(true)}
-            aria-label="Видалити платіж"
+            aria-label="Delete payment" // Translated
           >
              <Trash2 className="h-4 w-4" />
           </Button>
           <DeletePaymentDialog
             recordId={record.id}
-            paymentDate={record.paymentDate} // Pass date string
-            childName={record.childName} // Pass names from detailed record
+            paymentDate={record.paymentDate}
+            childName={record.childName}
             className={record.className}
             amount={record.amount}
             isOpen={isDeleteDialogOpen}

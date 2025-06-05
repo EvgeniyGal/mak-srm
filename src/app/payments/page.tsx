@@ -23,14 +23,14 @@ import { AlertTriangle, CreditCard } from 'lucide-react';
 import { Loading } from '@/components/ui/loading';
 import { Metadata } from 'next';
 import { format } from 'date-fns';
+import { enUS } from 'date-fns/locale'; // Import English locale
 
 export const metadata: Metadata = {
-  title: "Платежі - МАК клуб",
+  title: "Payments - MAK Club", // Translated
 };
 
 // Helper to safely convert Firestore Timestamp or Date to ISO string or return undefined
 const formatTimestamp = (value: Timestamp | Date | string | undefined | null): string | undefined => {
-    // ... (keep existing formatTimestamp function)
     if (!value) return undefined;
     try {
       let date: Date | null = null;
@@ -51,7 +51,7 @@ const formatTimestamp = (value: Timestamp | Date | string | undefined | null): s
 async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise<Map<string, T>> {
     const dataMap = new Map<string, T>();
     if (!db || ids.length === 0) return dataMap;
-    const uniqueValidIds = [...new Set(ids)].filter(id => typeof id === 'string' && id.trim() !== ''); // Ensure unique and valid string IDs
+    const uniqueValidIds = [...new Set(ids)].filter(id => typeof id === 'string' && id.trim() !== '');
 
 
     const chunkSize = 30;
@@ -64,13 +64,11 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
                 snapshot.forEach(doc => {
                     dataMap.set(doc.id, { id: doc.id, ...doc.data() } as T);
                 });
-            } catch (error: any) { // Catch specific error type
+            } catch (error: any) {
                 console.error(`Error fetching ${collectionName} chunk:`, error);
-                 // Specific check for permission denied
                  if (error.code === 'permission-denied') {
                      throw new Error(`Permission denied while fetching ${collectionName}. Check Firestore rules.`);
                  }
-                // Handle other errors as needed
             }
         }
     }
@@ -80,29 +78,23 @@ async function fetchDocsByIds<T>(collectionName: string, ids: string[]): Promise
 async function getPaymentRecords(): Promise<{ data: PaymentRecordWithDetails[], error: string | null }> {
     if (!db) {
         console.error("Firestore database instance is not available in getPaymentRecords.");
-        return { data: [], error: "Не вдалося підключитися до бази даних." };
+        return { data: [], error: "Could not connect to the database." }; // Translated
     }
     try {
         const paymentsCol = collection(db, 'payments');
-        const q = query(paymentsCol, orderBy('paymentDate', 'desc'), orderBy('recordedAt', 'desc')); // Added recordedAt
+        const q = query(paymentsCol, orderBy('paymentDate', 'desc'), orderBy('recordedAt', 'desc'));
         const paymentsSnapshot: QuerySnapshot<DocumentData> = await getDocs(q);
 
         const rawPaymentRecords = paymentsSnapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
-        } as PaymentRecord)); // This now only contains IDs
-
-        // --- Batch fetch related data ---
-        const clientIds = rawPaymentRecords.map(r => r.clientId);
-        const classIds = rawPaymentRecords.map(r => r.classId);
-        const childIds = rawPaymentRecords.map(r => r.childId);
+        } as PaymentRecord));
 
         const [clientsMap, classesMap] = await Promise.all([
-            fetchDocsByIds<Client>('clients', clientIds),
-            fetchDocsByIds<Class>('classes', classIds)
+            fetchDocsByIds<Client>('clients', rawPaymentRecords.map(r => r.clientId)),
+            fetchDocsByIds<Class>('classes', rawPaymentRecords.map(r => r.classId))
         ]);
 
-        // --- Combine data ---
         const paymentsListWithDetails: PaymentRecordWithDetails[] = rawPaymentRecords.map(record => {
             const client = clientsMap.get(record.clientId);
             const classInfo = classesMap.get(record.classId);
@@ -124,35 +116,33 @@ async function getPaymentRecords(): Promise<{ data: PaymentRecordWithDetails[], 
                 id: record.id,
                 paymentDate: paymentDateString,
                 classId: record.classId,
-                className: classInfo?.title || 'Невідоме заняття',
+                className: classInfo?.title || 'Unknown Class', // Translated
                 childId: record.childId,
-                childName: child?.firstName || 'Невідома дитина',
+                childName: child?.firstName || 'Unknown Child', // Translated
                 clientId: record.clientId,
-                clientFirstName: client?.firstName || 'Невідомий',
-                clientLastName: client?.lastName || 'Клієнт',
+                clientFirstName: client?.firstName || 'Unknown', // Translated
+                clientLastName: client?.lastName || 'Client', // Translated
                 amount: typeof record.amount === 'number' ? record.amount : 0,
-                recordedAt: recordedAtString, // Pass as string
+                recordedAt: recordedAtString,
             };
         });
 
         return { data: paymentsListWithDetails, error: null };
     } catch (error: any) {
         console.error("Error fetching payment records:", error);
-        // More specific error messages
         if (error.code === 'permission-denied' || error.message?.includes('permission-denied') || error.message?.includes('Permission denied')) {
-            return { data: [], error: "Доступ заборонено. Перевірте правила безпеки Firestore або статус вашого облікового запису." };
+            return { data: [], error: "Access denied. Check Firestore security rules or your account status." }; // Translated
         }
         if (error.code === 'unauthenticated') {
-             return { data: [], error: "Помилка автентифікації. Необхідно ввійти в систему." };
+             return { data: [], error: "Authentication error. You need to be logged in." }; // Translated
          }
         if ((error.code === 'failed-precondition' || error.code === 'invalid-argument') && error.message.includes('index')) {
-             return { data: [], error: "Помилка бази даних: відсутній необхідний індекс для сортування платежів (по полях 'paymentDate' та 'recordedAt'). Будь ласка, створіть індекс у консолі Firebase." };
+             return { data: [], error: "Database error: a required index for sorting payments (on 'paymentDate' and 'recordedAt') is missing. Please create the index in the Firebase console." }; // Translated
         }
-        return { data: [], error: "Не вдалося завантажити дані платежів. Спробуйте оновити сторінку." };
+        return { data: [], error: "Could not load payment data. Please try refreshing the page." }; // Translated
     }
 }
 
-// Fetch available classes for filtering dropdown (reused function)
 async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
     if (!db) return [];
     try {
@@ -160,12 +150,10 @@ async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
         const q = query(classesCol, orderBy('title'));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ id: doc.id, title: doc.data().title }));
-    } catch (error: any) { // Catch specific error type
+    } catch (error: any) {
         console.error("Error fetching available classes:", error);
-        // Specific check for permission denied
         if (error.code === 'permission-denied') {
             console.error("Permission denied fetching available classes. Check Firestore rules.");
-            // Optionally inform the user or return empty array gracefully
         }
         return [];
     }
@@ -173,8 +161,6 @@ async function getAvailableClasses(): Promise<Pick<Class, 'id' | 'title'>[]> {
 
 
 export default async function PaymentsPage() {
-  // REMINDER: Ensure Firestore security rules allow authenticated and approved users
-  // to read 'payments', 'clients', and 'classes' collections.
   const { data: paymentRecords, error } = await getPaymentRecords();
   const availableClasses = await getAvailableClasses();
   const dbConnectionFailed = !db;
@@ -182,29 +168,28 @@ export default async function PaymentsPage() {
 
    const renderContent = () => {
          if (dbConnectionFailed) {
-            return ( /* Error Alert */ <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Помилка конфігурації</AlertTitle><AlertDescription>Не вдалося підключитися до бази даних...</AlertDescription></Alert>);
+            return ( <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Configuration Error</AlertTitle><AlertDescription>Could not connect to the database. Please check Firebase configuration.</AlertDescription></Alert>); // Translated
         }
         if (error) {
-             return ( /* Error Alert */ <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Помилка завантаження даних</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>);
+             return ( <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Error Loading Data</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>); // Translated
          }
          if (isDataEmpty && !error) {
-             return ( /* No Data Alert */ <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700"><CreditCard className="h-4 w-4" /><AlertTitle>Немає даних</AlertTitle><AlertDescription>Ще не додано жодного платежу...</AlertDescription></Alert>);
+             return ( <Alert variant="default" className="border-yellow-500/50 text-yellow-700 dark:border-yellow-500 [&>svg]:text-yellow-700"><CreditCard className="h-4 w-4" /><AlertTitle>No Data</AlertTitle><AlertDescription>No payments have been added yet. Click "Add Payment" to get started.</AlertDescription></Alert>); // Translated
         }
         if (paymentRecords.length > 0) {
-            // Pass the data with details to the DataTable
             return <PaymentsDataTable columns={columns} data={paymentRecords} availableClasses={availableClasses} />;
         }
          if (!error && !isDataEmpty && paymentRecords.length === 0) {
-            return <Loading message="Завантаження платежів..."/>;
+            return <Loading message="Loading payments..."/>; // Translated
          }
 
-         return <Loading />; // Default fallback
+         return <Loading message="Loading..."/>; // Translated
     }
 
    return (
     <div className="container mx-auto py-10">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Платежі</h1>
+        <h1 className="text-3xl font-bold">Payments</h1> {/* Translated */}
         <AddPaymentDialog />
       </div>
        {renderContent()}

@@ -31,17 +31,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PaymentRecord } from "../types";
 import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 import { cn } from "@/lib/utils";
-import type { Class } from "@/app/classes/types"; // Import Class type
+import type { Class } from "@/app/classes/types";
 
 interface PaymentsDataTableProps {
   columns: ColumnDef<PaymentRecord>[];
   data: PaymentRecord[];
-  availableClasses: Pick<Class, 'id' | 'title'>[]; // Pass available classes for filtering
+  availableClasses: Pick<Class, 'id' | 'title'>[];
 }
 
-// Define a custom global filter function
 const globalFilterFn: FilterFn<PaymentRecord> = (row, columnId, filterValue) => {
   const value = filterValue.toLowerCase();
   const childName = row.original.childName?.toLowerCase() || '';
@@ -49,30 +48,23 @@ const globalFilterFn: FilterFn<PaymentRecord> = (row, columnId, filterValue) => 
   const clientFirstName = row.original.clientFirstName?.toLowerCase() || '';
   const clientLastName = row.original.clientLastName?.toLowerCase() || '';
   const clientFullName = `${clientFirstName} ${clientLastName}`;
-  // Date and amount filtering are handled separately by column filters
-
   return childName.includes(value) || className.includes(value) || clientFullName.includes(value);
 };
 
-// Function to get the correct Ukrainian plural form for "платіж" (payment)
-function getPaymentPlural(count: number): string {
-  const num = Math.abs(count) % 100;
-  const num1 = num % 10;
-  if (num > 10 && num < 20) return "платежів";
-  if (num1 > 1 && num1 < 5) return "платежі";
-  if (num1 === 1) return "платіж";
-  return "платежів";
+// Function to get the correct English plural form for "payment"
+function getPaymentPlural(count: number): string { // Translated
+  return count === 1 ? "payment" : "payments";
 }
 
 
 export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsDataTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([
-     { id: 'paymentDate', desc: true } // Default sort by payment date descending
+     { id: 'paymentDate', desc: true }
   ]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');
   const [dateFilter, setDateFilter] = React.useState<Date | undefined>(undefined);
-  const [classFilter, setClassFilter] = React.useState<string>("all"); // "all" means no class filter
+  const [classFilter, setClassFilter] = React.useState<string>("all");
 
   const table = useReactTable({
     data,
@@ -93,7 +85,6 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
     enableRowSelection: false,
   });
 
-   // Effect to update columnFilters when dateFilter changes
    React.useEffect(() => {
     const dateString = dateFilter ? format(dateFilter, 'yyyy-MM-dd') : undefined;
     setColumnFilters(prev => {
@@ -102,7 +93,6 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
     });
    }, [dateFilter]);
 
-   // Effect to update columnFilters when classFilter changes
    React.useEffect(() => {
     const classValue = classFilter === 'all' ? undefined : classFilter;
     setColumnFilters(prev => {
@@ -117,9 +107,7 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
 
   return (
     <div className="w-full">
-      {/* Filter Row */}
       <div className="flex items-center py-4 gap-2 flex-wrap">
-          {/* Date Filter */}
           <Popover>
               <PopoverTrigger asChild>
                   <Button
@@ -130,7 +118,7 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
                       )}
                   >
                       <CalendarDays className="mr-2 h-4 w-4" />
-                      {dateFilter ? format(dateFilter, "PPP", { locale: uk }) : <span>Обрати дату платежу</span>}
+                      {dateFilter ? format(dateFilter, "PPP", { locale: enUS }) : <span>Select payment date</span>} {/* Translated & locale */}
                   </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
@@ -139,33 +127,31 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
                       selected={dateFilter}
                       onSelect={setDateFilter}
                       initialFocus
-                      locale={uk}
+                      locale={enUS} // locale
                   />
                   <div className="p-2 border-t flex justify-end">
-                     <Button variant="ghost" size="sm" onClick={() => setDateFilter(undefined)}>Очистити</Button>
+                     <Button variant="ghost" size="sm" onClick={() => setDateFilter(undefined)}>Clear</Button> {/* Translated */}
                   </div>
               </PopoverContent>
           </Popover>
 
-         {/* Class Filter */}
           <Select onValueChange={setClassFilter} value={classFilter}>
               <SelectTrigger className="w-[250px]">
                    <BookOpen className="mr-2 h-4 w-4 text-muted-foreground"/>
-                  <SelectValue placeholder="Всі заняття" />
+                  <SelectValue placeholder="All classes" /> {/* Translated */}
               </SelectTrigger>
               <SelectContent>
-                  <SelectItem value="all">Всі заняття</SelectItem>
+                  <SelectItem value="all">All classes</SelectItem> {/* Translated */}
                   {availableClasses.map(c => (
                       <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
                   ))}
               </SelectContent>
           </Select>
 
-          {/* Global Text Filter */}
          <div className="relative flex-1 min-w-[200px]">
              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Фільтр за дитиною/заняттям/батьком..."
+              placeholder="Filter by child/class/parent..." // Translated
               value={globalFilter}
               onChange={(event) => setGlobalFilter(event.target.value)}
               className="pl-10"
@@ -173,7 +159,6 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
          </div>
       </div>
 
-      {/* Table */}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -211,7 +196,7 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
                   colSpan={columns.length}
                   className="h-24 text-center"
                 >
-                  {data.length === 0 ? "Немає записів платежів." : "Немає результатів за фільтрами."}
+                  {data.length === 0 ? "No payment records found." : "No results matching filters."} {/* Translated */}
                 </TableCell>
               </TableRow>
             )}
@@ -219,10 +204,9 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
         </Table>
       </div>
 
-      {/* Pagination */}
       <div className="flex items-center justify-end space-x-2 py-4">
          <div className="flex-1 text-sm text-muted-foreground">
-            Сторінка {pagination.pageIndex + 1} з {table.getPageCount()}. Загалом {totalRecords} {getPaymentPlural(totalRecords)}.
+            Page {pagination.pageIndex + 1} of {table.getPageCount()}. Total {totalRecords} {getPaymentPlural(totalRecords)}. {/* Translated */}
         </div>
         <div className="space-x-2">
           <Button
@@ -231,7 +215,7 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            Попередня
+            Previous {/* Translated */}
           </Button>
           <Button
             variant="outline"
@@ -239,7 +223,7 @@ export function PaymentsDataTable({ columns, data, availableClasses }: PaymentsD
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            Наступна
+            Next {/* Translated */}
           </Button>
         </div>
       </div>

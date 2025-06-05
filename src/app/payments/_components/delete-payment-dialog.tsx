@@ -19,11 +19,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from 'date-fns';
-import { uk } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale'; // Changed to enUS
 
 interface DeletePaymentDialogProps {
   recordId: string;
-  paymentDate: string; // YYYY-MM-DD
+  paymentDate: string;
   childName: string;
   className: string;
   amount: number;
@@ -44,20 +44,17 @@ export function DeletePaymentDialog({
   const { toast } = useToast();
   const isDbAvailable = !!db;
 
-  // Format date for display
   let displayDate = paymentDate;
   try {
-     const parsedDate = parseISO(paymentDate + 'T00:00:00Z'); // Ensure parsing as date part
-     displayDate = format(parsedDate, "PPP", { locale: uk });
+     const parsedDate = parseISO(paymentDate + 'T00:00:00Z');
+     displayDate = format(parsedDate, "PPP", { locale: enUS }); // locale
   } catch (e) {
      console.error("Failed to format payment date for display:", paymentDate, e);
-     // Keep original string if formatting fails
   }
 
-  // Format amount for display
-   const formattedAmount = new Intl.NumberFormat("uk-UA", {
+   const formattedAmount = new Intl.NumberFormat("en-US", { // Changed to en-US
         style: "currency",
-        currency: "UAH",
+        currency: "USD", // Changed to USD
         minimumFractionDigits: 0,
         maximumFractionDigits: 2,
     }).format(amount);
@@ -68,7 +65,7 @@ export function DeletePaymentDialog({
     console.log("Attempting to delete payment record:", recordId);
 
     if (!db) {
-      toast({ title: "Помилка", description: "База даних недоступна.", variant: "destructive" });
+      toast({ title: "Error", description: "Database is unavailable.", variant: "destructive" }); // Translated
       setIsDeleting(false);
       return;
     }
@@ -80,14 +77,14 @@ export function DeletePaymentDialog({
 
       onOpenChange(false);
       toast({
-        title: "Платіж видалено",
-        description: `Платіж на суму ${formattedAmount} для ${childName} (${className}) від ${displayDate} видалено.`,
+        title: "Payment Deleted", // Translated
+        description: `Payment of ${formattedAmount} for ${childName} (${className}) on ${displayDate} has been deleted.`, // Translated & currency
          variant: "default",
       });
-       window.location.reload(); // Simple refresh for now
+       window.location.reload();
     } catch (error) {
-      console.error("Не вдалося видалити платіж:", error);
-      toast({ title: "Помилка", description: "Не вдалося видалити платіж.", variant: "destructive" });
+      console.error("Failed to delete payment:", error); // Translated
+      toast({ title: "Error", description: "Failed to delete payment.", variant: "destructive" }); // Translated
     } finally {
       setIsDeleting(false);
     }
@@ -97,21 +94,21 @@ export function DeletePaymentDialog({
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Ви абсолютно впевнені?</AlertDialogTitle>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle> {/* Translated */}
            <AlertDialogDescription>
              {isDbAvailable ? (
                <>
-                 Цю дію неможливо скасувати. Це назавжди видалить платіж на суму{" "}
-                 <strong>{formattedAmount}</strong> для{" "}
-                 <strong>{childName}</strong> за заняття <strong>{className}</strong> від дати <strong>{displayDate}</strong>.
+                 This action cannot be undone. This will permanently delete the payment of{" "} {/* Translated */}
+                 <strong>{formattedAmount}</strong> for{" "} {/* currency */}
+                 <strong>{childName}</strong> in class <strong>{className}</strong> for the date <strong>{displayDate}</strong>. {/* Translated */}
                </>
              ) : (
-               <span className="text-destructive">База даних недоступна. Видалення неможливе.</span>
+               <span className="text-destructive">Database is unavailable. Deletion is not possible.</span> // Translated
              )}
            </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Скасувати</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel> {/* Translated */}
           <AlertDialogAction
             onClick={handleDelete}
             disabled={isDeleting || !isDbAvailable}
@@ -119,11 +116,11 @@ export function DeletePaymentDialog({
           >
             {isDeleting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Видалення...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting... {/* Translated */}
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" /> Так, видалити платіж
+                <Trash2 className="mr-2 h-4 w-4" /> Yes, delete payment {/* Translated */}
               </>
             )}
           </AlertDialogAction>
