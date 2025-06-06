@@ -8,7 +8,7 @@ import { Loading } from '@/components/ui/loading';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { LogIn, ShieldAlert, LogOut, AlertCircle } from 'lucide-react'; // Added AlertCircle
 import { Button } from '@/components/ui/button';
-import { signOut } from '@/lib/firebase/auth';
+import { auth, signOut } from '@/lib/firebase/auth'; // Import auth instance
 
 // Layout components
 import {
@@ -36,7 +36,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
 
   const handleSignOut = async () => {
     try {
-      await signOut();
+      await signOut(auth); // Pass the auth instance here
       router.push('/login'); // Redirect to login after sign out
     } catch (error) {
       console.error("Sign out error:", error);
@@ -63,30 +63,30 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
 
   // --- Render Loading State ---
   if (isLoading) {
-    return <Loading message="Checking status..." />; // Translated
+    return <Loading message="Checking status..." />;
   }
 
   // --- Render Auth Pages (Login/Signup) ---
   if (isAuthPage) {
     // If already authenticated, redirect handled by useEffect, show loading briefly
-    if (isAuthenticated) return <Loading message="Redirecting..."/>; // Translated
+    if (isAuthenticated) return <Loading message="Redirecting..."/>;
     // Otherwise, render the login/signup page content
     return <>{children}</>;
   }
 
   // --- Render Pending/Rejected State ---
   if (isAuthenticated && !isApproved) {
-     let title = 'Account Pending Approval'; // Translated
-     let description = 'Your account is awaiting administrator approval. Please wait or contact administration.'; // Translated
+     let title = 'Account Pending Approval';
+     let description = 'Your account is awaiting administrator approval. Please wait or contact administration.';
      let variant: "default" | "destructive" = "default";
 
      if (userProfile === null) { // Profile couldn't be fetched
-        title = 'Profile Access Issue'; // Translated
-        description = 'Could not retrieve your user profile to verify approval status. This might be due to network issues or data access permissions. Please try again later or contact support.'; // Translated
+        title = 'Profile Access Issue';
+        description = 'Could not retrieve your user profile to verify approval status. This might be due to network issues or data access permissions. Please try again later or contact support.';
         variant = "destructive";
      } else if (userProfile.status === 'rejected') {
-        title = 'Access Denied'; // Translated
-        description = 'Your access request has been denied by the administrator.'; // Translated
+        title = 'Access Denied';
+        description = 'Your access request has been denied by the administrator.';
         variant = "destructive";
      }
 
@@ -101,7 +101,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
           </AlertDescription>
            <Button onClick={handleSignOut} variant="outline" size="sm" className="mt-4">
                <LogOut className="mr-2 h-4 w-4" />
-               Sign Out {/* Translated */}
+               Sign Out
            </Button>
         </Alert>
       </div>
@@ -115,12 +115,12 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
            <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
                <Alert className="max-w-md text-center">
                     <LogIn className="h-5 w-5" />
-                   <AlertTitle>Authentication Required</AlertTitle> {/* Translated */}
+                   <AlertTitle>Authentication Required</AlertTitle>
                    <AlertDescription className="mt-2">
-                       Please log in to access this page. {/* Translated */}
+                       Please log in to access this page.
                    </AlertDescription>
                    <Button asChild size="sm" className="mt-4">
-                       <Link href="/login">Go to Login</Link> {/* Translated */}
+                       <Link href="/login">Go to Login</Link>
                    </Button>
                </Alert>
            </div>
@@ -144,7 +144,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
                    <div className="p-2 mt-auto border-t border-sidebar-border">
                      <Button onClick={handleSignOut} variant="ghost" size="sm" className="w-full justify-start">
                          <LogOut className="mr-2 h-4 w-4" />
-                         Sign Out ({userProfile?.email?.split('@')[0] || 'User'}) {/* Translated */}
+                         Sign Out ({userProfile?.email?.split('@')[0] || 'User'})
                      </Button>
                    </div>
                </Sidebar>
@@ -162,5 +162,5 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
    }
 
    // Fallback (should not be reached if logic is correct)
-   return <Loading message="Loading..." />; // Translated
+   return <Loading message="Loading..." />;
 }
