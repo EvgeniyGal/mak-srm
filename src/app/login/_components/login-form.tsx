@@ -7,9 +7,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Loader2, Mail, Lock, LogIn } from 'lucide-react';
-import { signInWithEmailAndPassword, signInWithPopup, googleProvider, signOut as firebaseSignOut } from '@/lib/firebase/auth'; // Renamed signOut to avoid conflict
+import { auth, signInWithEmailAndPassword, signInWithPopup, googleProvider, signOut as firebaseSignOut } from '@/lib/firebase/auth'; // Import auth instance & Renamed signOut
 import { createUserProfile, getUserProfile } from '@/services/user-service'; // Import user service
-import { auth } from '@/lib/firebase/auth'; // Import auth instance
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -48,13 +47,14 @@ export function LoginForm() {
       console.error("Error signing out:", signOutError);
     }
     setError(errorMessage);
+    setIsLoading(false); // Ensure loading is stopped
   };
 
   const handleLogin = async (values: LoginFormInput) => {
     setIsLoading(true);
     setError(null);
     try {
-      const userCredential = await signInWithEmailAndPassword(values.email, values.password);
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password); // Pass auth instance
       const user = userCredential.user;
 
       const profile = await getUserProfile(user.uid);
@@ -63,8 +63,8 @@ export function LoginForm() {
         router.push('/');
       } else if (profile?.status === 'pending_approval') {
         await handleSignOutAndSetError('Your account is awaiting administrator approval.');
-      } else {
-        await handleSignOutAndSetError('Your account has been rejected or does not exist.');
+      } else { // This covers rejected or profile not found (which shouldn't happen if user exists)
+        await handleSignOutAndSetError('Your account has been rejected or is not recognized. Please contact support.');
       }
     } catch (err: any) {
       console.error('Login error:', err);
@@ -84,13 +84,13 @@ export function LoginForm() {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await signInWithPopup(googleProvider);
+      const result = await signInWithPopup(auth, googleProvider); // Pass auth instance
       const user = result.user;
 
       let profile = await getUserProfile(user.uid);
-      if (!profile) {
+      if (!profile) { // If profile doesn't exist, create it
         await createUserProfile(user);
-        profile = await getUserProfile(user.uid);
+        profile = await getUserProfile(user.uid); // Fetch it again
       }
 
        if (profile?.status === 'approved') {
@@ -98,8 +98,8 @@ export function LoginForm() {
            router.push('/');
        } else if (profile?.status === 'pending_approval') {
            await handleSignOutAndSetError('Your account has been created and is awaiting administrator approval.');
-       } else {
-           await handleSignOutAndSetError('Your account has been rejected.');
+       } else { // This covers rejected or profile not found (if creation failed or status is unexpected)
+           await handleSignOutAndSetError('Your account has been rejected or there was an issue accessing your profile. Please contact support.');
        }
 
     } catch (error: any) {
