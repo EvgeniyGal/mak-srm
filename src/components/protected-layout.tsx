@@ -8,7 +8,7 @@ import { Loading } from '@/components/ui/loading';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { LogIn, ShieldAlert, LogOut, AlertCircle } from 'lucide-react'; // Added AlertCircle
 import { Button } from '@/components/ui/button';
-import { auth, signOut } from '@/lib/firebase/auth'; // Import auth instance
+import { auth, signOut as firebaseSignOut } from '@/lib/firebase/auth'; // Import auth instance and renamed signOut
 
 // Layout components
 import {
@@ -36,7 +36,7 @@ export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth); // Pass the auth instance here
+      await firebaseSignOut(auth); // Pass the auth instance here
       router.push('/login'); // Redirect to login after sign out
     } catch (error) {
       console.error("Sign out error:", error);

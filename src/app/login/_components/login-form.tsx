@@ -7,8 +7,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Loader2, Mail, Lock, LogIn } from 'lucide-react';
-import { signInWithEmailAndPassword, signInWithPopup, googleProvider } from '@/lib/firebase/auth';
+import { signInWithEmailAndPassword, signInWithPopup, googleProvider, signOut as firebaseSignOut } from '@/lib/firebase/auth'; // Renamed signOut to avoid conflict
 import { createUserProfile, getUserProfile } from '@/services/user-service'; // Import user service
+import { auth } from '@/lib/firebase/auth'; // Import auth instance
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,11 +18,11 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
-import GoogleIcon from '@/components/icons/google-icon'; // Assuming you have this icon component
+import GoogleIcon from '@/components/icons/google-icon';
 
 const loginSchema = z.object({
-  email: z.string().email({ message: 'Неправильна адреса електронної пошти' }),
-  password: z.string().min(6, { message: 'Пароль повинен містити щонайменше 6 символів' }),
+  email: z.string().email({ message: 'Invalid email address' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
 });
 
 type LoginFormInput = z.infer<typeof loginSchema>;
@@ -40,6 +41,15 @@ export function LoginForm() {
     },
   });
 
+  const handleSignOutAndSetError = async (errorMessage: string) => {
+    try {
+      await firebaseSignOut(auth); // Use the auth instance
+    } catch (signOutError) {
+      console.error("Error signing out:", signOutError);
+    }
+    setError(errorMessage);
+  };
+
   const handleLogin = async (values: LoginFormInput) => {
     setIsLoading(true);
     setError(null);
@@ -47,27 +57,22 @@ export function LoginForm() {
       const userCredential = await signInWithEmailAndPassword(values.email, values.password);
       const user = userCredential.user;
 
-      // Check user profile status after successful login
       const profile = await getUserProfile(user.uid);
       if (profile?.status === 'approved') {
-        toast({ title: 'Вхід успішний', description: 'Ласкаво просимо!' });
-        router.push('/'); // Redirect to dashboard or home page
+        toast({ title: 'Login Successful', description: 'Welcome!' });
+        router.push('/');
       } else if (profile?.status === 'pending_approval') {
-          setError('Ваш обліковий запис очікує на підтвердження адміністратором.');
-          // Optionally sign the user out if they shouldn't stay logged in while pending
-          // await signOut();
+        await handleSignOutAndSetError('Your account is awaiting administrator approval.');
       } else {
-          setError('Ваш обліковий запис було відхилено або він не існує.');
-           // Optionally sign the user out
-          // await signOut();
+        await handleSignOutAndSetError('Your account has been rejected or does not exist.');
       }
     } catch (err: any) {
       console.error('Login error:', err);
-      let message = 'Помилка входу. Перевірте email та пароль.';
+      let message = 'Login failed. Please check your email and password.';
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        message = 'Неправильний email або пароль.';
+        message = 'Incorrect email or password.';
       } else if (err.code === 'auth/too-many-requests') {
-        message = 'Занадто багато спроб входу. Спробуйте пізніше.';
+        message = 'Too many login attempts. Please try again later.';
       }
       setError(message);
     } finally {
@@ -82,34 +87,28 @@ export function LoginForm() {
       const result = await signInWithPopup(googleProvider);
       const user = result.user;
 
-      // Check if user profile exists, create if not
       let profile = await getUserProfile(user.uid);
       if (!profile) {
-        await createUserProfile(user); // Create profile with 'pending_approval' status
-        profile = await getUserProfile(user.uid); // Fetch again to confirm creation
+        await createUserProfile(user);
+        profile = await getUserProfile(user.uid);
       }
 
-       // Check status after sign-in/creation
        if (profile?.status === 'approved') {
-           toast({ title: 'Вхід успішний', description: 'Ласкаво просимо!' });
+           toast({ title: 'Login Successful', description: 'Welcome!' });
            router.push('/');
        } else if (profile?.status === 'pending_approval') {
-           setError('Ваш обліковий запис створено та очікує на підтвердження адміністратором.');
-           // Optionally sign out
-           // await signOut();
+           await handleSignOutAndSetError('Your account has been created and is awaiting administrator approval.');
        } else {
-           setError('Ваш обліковий запис було відхилено.');
-            // Optionally sign out
-           // await signOut();
+           await handleSignOutAndSetError('Your account has been rejected.');
        }
 
     } catch (error: any) {
       console.error('Google Sign-In error:', error);
-      let message = 'Помилка входу через Google.';
+      let message = 'Google Sign-In failed.';
       if (error.code === 'auth/popup-closed-by-user') {
-        message = 'Вікно входу через Google було закрито.';
+        message = 'Google Sign-In window was closed.';
       } else if (error.code === 'auth/account-exists-with-different-credential') {
-          message = 'Обліковий запис з таким email вже існує, але з іншим методом входу.';
+          message = 'An account with this email already exists using a different sign-in method.';
       }
       setError(message);
     } finally {
@@ -120,13 +119,13 @@ export function LoginForm() {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>Вхід</CardTitle>
-        <CardDescription>Увійдіть у свій обліковий запис</CardDescription>
+        <CardTitle>Login</CardTitle>
+        <CardDescription>Log in to your account</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
           <Alert variant="destructive">
-            <AlertTitle>Помилка</AlertTitle>
+            <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
@@ -153,7 +152,7 @@ export function LoginForm() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Пароль</FormLabel>
+                  <FormLabel>Password</FormLabel>
                   <FormControl>
                      <div className="relative">
                         <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -166,7 +165,7 @@ export function LoginForm() {
             />
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
-              Увійти
+              Login
             </Button>
           </form>
         </Form>
@@ -175,19 +174,19 @@ export function LoginForm() {
             <span className="w-full border-t" />
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-background px-2 text-muted-foreground">Або</span>
+            <span className="bg-background px-2 text-muted-foreground">Or</span>
           </div>
         </div>
         <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
           {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-5 w-5" />}
-          Увійти через Google
+          Sign in with Google
         </Button>
       </CardContent>
       <CardFooter className="flex justify-center text-sm">
         <p className="text-muted-foreground">
-          Немає облікового запису?{' '}
+          Don&apos;t have an account?{' '}
           <Link href="/signup" className="font-medium text-primary hover:underline">
-            Зареєструватися
+            Sign up
           </Link>
         </p>
       </CardFooter>

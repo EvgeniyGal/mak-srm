@@ -24,8 +24,8 @@ import ProtectedLayout from '@/components/protected-layout'; // Import Protected
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: 'МАК клуб CRM',
-  description: 'CRM для дитячого клубу "МАК"',
+  title: 'MAK Club CRM',
+  description: 'CRM for children\'s club "MAK"',
 };
 
 export default function RootLayout({
@@ -34,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="uk" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body
         className={cn(
           'min-h-screen bg-background font-sans antialiased',

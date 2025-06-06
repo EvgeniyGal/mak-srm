@@ -6,7 +6,7 @@ interface LoadingProps {
   message?: string;
 }
 
-export function Loading({ className, message = "Завантаження..." }: LoadingProps) {
+export function Loading({ className, message = "Loading..." }: LoadingProps) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-4 p-10 text-muted-foreground", className)}>
       <Loader2 className="h-8 w-8 animate-spin" />
