@@ -70,7 +70,7 @@
   },
   "overrides": {
     "@tanstack-query-firebase/react": {
-      "firebase": "$firebase"
+      "firebase": "^10.12.2"
     }
   }
 }
