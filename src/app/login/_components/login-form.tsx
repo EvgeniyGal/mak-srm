@@ -7,8 +7,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Loader2, Mail, Lock, LogIn } from 'lucide-react';
-import { auth, signInWithEmailAndPassword, signInWithPopup, googleProvider, signOut as firebaseSignOut } from '@/lib/firebase/auth'; // Import auth instance & Renamed signOut
-import { createUserProfile, getUserProfile } from '@/services/user-service'; // Import user service
+import { auth, signInWithEmailAndPassword, signInWithPopup, googleProvider, signOut as firebaseSignOut } from '@/lib/firebase/auth';
+import { createUserProfile, getUserProfile } from '@/services/user-service';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -42,20 +42,25 @@ export function LoginForm() {
 
   const handleSignOutAndSetError = async (errorMessage: string) => {
     try {
-      await firebaseSignOut(auth); // Use the auth instance
+      await firebaseSignOut(auth);
     } catch (signOutError) {
       console.error("Error signing out:", signOutError);
     }
     setError(errorMessage);
-    setIsLoading(false); // Ensure loading is stopped
+    setIsLoading(false);
   };
 
   const handleLogin = async (values: LoginFormInput) => {
     setIsLoading(true);
     setError(null);
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password); // Pass auth instance
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
+
+      if (!user.emailVerified) {
+        await handleSignOutAndSetError('Please verify your email address before logging in. Check your inbox for a verification link.');
+        return;
+      }
 
       const profile = await getUserProfile(user.uid);
       if (profile?.status === 'approved') {
@@ -63,7 +68,7 @@ export function LoginForm() {
         router.push('/');
       } else if (profile?.status === 'pending_approval') {
         await handleSignOutAndSetError('Your account is awaiting administrator approval.');
-      } else { // This covers rejected or profile not found (which shouldn't happen if user exists)
+      } else {
         await handleSignOutAndSetError('Your account has been rejected or is not recognized. Please contact support.');
       }
     } catch (err: any) {
@@ -84,21 +89,23 @@ export function LoginForm() {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await signInWithPopup(auth, googleProvider); // Pass auth instance
+      const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
 
+      // Google users are generally email verified by default.
+      // We still need to check their profile status in our system.
       let profile = await getUserProfile(user.uid);
-      if (!profile) { // If profile doesn't exist, create it
-        await createUserProfile(user);
-        profile = await getUserProfile(user.uid); // Fetch it again
+      if (!profile) {
+        await createUserProfile(user); // This will set status to 'pending_approval'
+        profile = await getUserProfile(user.uid);
       }
 
        if (profile?.status === 'approved') {
            toast({ title: 'Login Successful', description: 'Welcome!' });
            router.push('/');
        } else if (profile?.status === 'pending_approval') {
-           await handleSignOutAndSetError('Your account has been created and is awaiting administrator approval.');
-       } else { // This covers rejected or profile not found (if creation failed or status is unexpected)
+           await handleSignOutAndSetError('Your account has been created/linked and is awaiting administrator approval.');
+       } else {
            await handleSignOutAndSetError('Your account has been rejected or there was an issue accessing your profile. Please contact support.');
        }
 

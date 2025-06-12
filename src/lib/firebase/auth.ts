@@ -7,6 +7,7 @@ import {
     GoogleAuthProvider,
     signOut,
     onAuthStateChanged,
+    sendEmailVerification, // Added sendEmailVerification
     type User as FirebaseUser, // Rename imported User type
     // connectAuthEmulator, // Uncomment for development with emulator
 } from "firebase/auth";
@@ -34,5 +35,6 @@ export {
   googleProvider,
   signOut,
   onAuthStateChanged,
+  sendEmailVerification, // Export sendEmailVerification
   type FirebaseUser, // Export the renamed type
 };

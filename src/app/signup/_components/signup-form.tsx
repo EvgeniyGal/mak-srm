@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Loader2, Mail, Lock, UserPlus } from 'lucide-react';
-import { auth, createUserWithEmailAndPassword, signInWithPopup, googleProvider } from '@/lib/firebase/auth'; // Import auth instance
+import { auth, createUserWithEmailAndPassword, signInWithPopup, googleProvider, sendEmailVerification } from '@/lib/firebase/auth'; // Import auth instance & sendEmailVerification
 import { createUserProfile } from '@/services/user-service';
 
 import { Button } from '@/components/ui/button';
@@ -46,12 +46,13 @@ export function SignUpForm() {
     setError(null);
     setSuccessMessage(null);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password); // Pass auth instance
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
 
+      await sendEmailVerification(user);
       await createUserProfile(user);
 
-      setSuccessMessage('Sign up successful! Your account has been created and is awaiting administrator approval.');
+      setSuccessMessage(`Sign up successful! A verification email has been sent to ${user.email}. Please verify your email to complete registration. Your account will then be reviewed for administrator approval.`);
       form.reset();
       // Consider redirecting to a page that informs the user about the approval process
       // For now, they will see the success message and can navigate to login.
@@ -74,13 +75,10 @@ export function SignUpForm() {
     setError(null);
     setSuccessMessage(null);
     try {
-      const result = await signInWithPopup(auth, googleProvider); // Pass auth instance
+      const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
 
-      // Check if profile exists, if not create one.
-      // This handles cases where user might have signed in with Google before
-      // but not through our app's signup flow that creates a profile.
-      // However, createUserProfile is designed to merge, so it's safe to call.
+      // createUserProfile will set status to 'pending_approval'
       await createUserProfile(user);
 
       setSuccessMessage('Google Sign-up successful! Your account has been created and is awaiting administrator approval.');
@@ -91,8 +89,6 @@ export function SignUpForm() {
         message = 'Google Sign-Up window was closed.';
       } else if (error.code === 'auth/account-exists-with-different-credential') {
           message = 'An account with this email already exists using a different sign-in method. Try logging in instead.';
-          // Optionally redirect to login
-          // router.push('/login');
       }
       setError(message);
     } finally {
