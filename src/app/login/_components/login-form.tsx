@@ -59,6 +59,9 @@ export function LoginForm() {
 
       await user.reload(); // Get the latest user data including emailVerified status
 
+      // TEMPORARY: Added for debugging the email verification flow
+      console.log('Login attempt: User emailVerified status after reload:', user.emailVerified, 'for user:', user.email);
+
       if (!user.emailVerified) {
         await handleSignOutAndSetError('Please verify your email address before logging in. Check your inbox for a verification link.');
         return;
@@ -70,7 +73,7 @@ export function LoginForm() {
         router.push('/');
       } else if (profile?.status === 'pending_approval') {
         await handleSignOutAndSetError('Your account is awaiting administrator approval.');
-      } else {
+      } else { // This covers null profile, 'rejected', or other statuses
         await handleSignOutAndSetError('Your account has been rejected or is not recognized. Please contact support.');
       }
     } catch (err: any) {
@@ -94,13 +97,10 @@ export function LoginForm() {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
       
-      // For Google Sign-In, email is typically considered verified by the provider.
-      // We still need to check their profile status in our system.
       let profile = await getUserProfile(user.uid);
       if (!profile) {
-        // If profile doesn't exist, create it. It will be set to 'pending_approval'.
         await createUserProfile(user); 
-        profile = await getUserProfile(user.uid); // Fetch the newly created profile
+        profile = await getUserProfile(user.uid); 
       }
 
        if (profile?.status === 'approved') {
@@ -108,7 +108,7 @@ export function LoginForm() {
            router.push('/');
        } else if (profile?.status === 'pending_approval') {
            await handleSignOutAndSetError('Your account has been created/linked and is awaiting administrator approval.');
-       } else { // This covers null profile (shouldn't happen if creation above works), 'rejected', or other statuses
+       } else { 
            await handleSignOutAndSetError('Your account has been rejected or there was an issue accessing your profile. Please contact support.');
        }
 
