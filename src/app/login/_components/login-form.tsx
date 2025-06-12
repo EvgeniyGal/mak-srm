@@ -57,6 +57,8 @@ export function LoginForm() {
       const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
 
+      await user.reload(); // Get the latest user data including emailVerified status
+
       if (!user.emailVerified) {
         await handleSignOutAndSetError('Please verify your email address before logging in. Check your inbox for a verification link.');
         return;
@@ -91,13 +93,14 @@ export function LoginForm() {
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
-
-      // Google users are generally email verified by default.
+      
+      // For Google Sign-In, email is typically considered verified by the provider.
       // We still need to check their profile status in our system.
       let profile = await getUserProfile(user.uid);
       if (!profile) {
-        await createUserProfile(user); // This will set status to 'pending_approval'
-        profile = await getUserProfile(user.uid);
+        // If profile doesn't exist, create it. It will be set to 'pending_approval'.
+        await createUserProfile(user); 
+        profile = await getUserProfile(user.uid); // Fetch the newly created profile
       }
 
        if (profile?.status === 'approved') {
@@ -105,7 +108,7 @@ export function LoginForm() {
            router.push('/');
        } else if (profile?.status === 'pending_approval') {
            await handleSignOutAndSetError('Your account has been created/linked and is awaiting administrator approval.');
-       } else {
+       } else { // This covers null profile (shouldn't happen if creation above works), 'rejected', or other statuses
            await handleSignOutAndSetError('Your account has been rejected or there was an issue accessing your profile. Please contact support.');
        }
 

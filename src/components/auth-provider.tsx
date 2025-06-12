@@ -3,6 +3,7 @@
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { onAuthStateChanged, type FirebaseUser } from '@/lib/firebase/auth'; // Use renamed FirebaseUser
+import { GoogleAuthProvider } from 'firebase/auth'; // Import GoogleAuthProvider directly
 import { auth } from '@/lib/firebase/auth';
 import { getUserProfile, type UserProfile } from '@/services/user-service'; // Import Firestore user profile type
 import { Loading } from '@/components/ui/loading';
@@ -12,7 +13,8 @@ interface AuthContextType {
   userProfile: UserProfile | null; // Firestore user profile data
   isLoading: boolean;
   isAuthenticated: boolean;
-  isApproved: boolean; // New flag for approved status
+  isApproved: boolean; // Flag for approved status from Firestore
+  isEmailVerified: boolean; // New flag specifically for email verification status
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -24,13 +26,16 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true); // Start loading true
+  const [isEmailVerifiedState, setIsEmailVerifiedState] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setIsLoading(true);
+      setIsLoading(true); // Set loading true at the start of processing auth state change
       if (firebaseUser) {
+        await firebaseUser.reload(); // Ensure the user object has the latest state (e.g., emailVerified)
         setUser(firebaseUser);
+        setIsEmailVerifiedState(firebaseUser.emailVerified || firebaseUser.providerData.some(p => p.providerId === GoogleAuthProvider.PROVIDER_ID));
         try {
           const profile = await getUserProfile(firebaseUser.uid);
           setUserProfile(profile);
@@ -41,8 +46,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       } else {
         setUser(null);
         setUserProfile(null);
+        setIsEmailVerifiedState(false);
       }
-      setIsLoading(false);
+      setIsLoading(false); // Set loading false after all async operations for this auth state change are done
     });
 
     // Cleanup subscription on unmount
@@ -50,15 +56,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const isAuthenticated = !!user;
-  const isApproved = !!user && userProfile?.status === 'approved';
+  // isApproved only depends on the Firestore profile status
+  const isApproved = !!user && !!userProfile && userProfile.status === 'approved';
 
-  // Show loading indicator while auth state is being determined
-  // if (isLoading) {
-  //   return <Loading message="Перевірка автентифікації..." />;
-  // }
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, isLoading, isAuthenticated, isApproved }}>
+    <AuthContext.Provider value={{ user, userProfile, isLoading, isAuthenticated, isApproved, isEmailVerified: isEmailVerifiedState }}>
       {children}
     </AuthContext.Provider>
   );
