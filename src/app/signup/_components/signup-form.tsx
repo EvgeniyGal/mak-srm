@@ -49,8 +49,8 @@ export function SignUpForm() {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
 
-      await sendEmailVerification(user);
-      await createUserProfile(user);
+      await sendEmailVerification(user); // Send verification email
+      await createUserProfile(user); // Create Firestore profile
 
       setSuccessMessage(`Sign up successful! A verification email has been sent to ${user.email}. Please verify your email to complete registration. Your account will then be reviewed for administrator approval.`);
       form.reset();
